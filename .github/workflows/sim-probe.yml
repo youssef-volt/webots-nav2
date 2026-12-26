@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  what-is-available:
+  webots-headless-lidar:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     container:
       image: ros:jazzy-ros-base
       options: --user root
@@ -15,18 +15,42 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: what the jazzy image already has for a headless simulator
+      - name: install webots for jazzy
         run: |
           apt-get update -qq
-          echo "== webots packages in the ROS index"
-          (apt-cache policy ros-jazzy-webots-ros2 ros-jazzy-webots-ros2-driver 2>&1 | head -20) || true
-          echo "== any webots at all"
-          (apt-cache search webots 2>&1 | head -10) || true
-          echo "== gazebo classic"
-          (apt-cache policy gazebo11 libgazebo11-dev ros-jazzy-gazebo-ros-pkgs 2>&1 | head -12) || true
-          echo "== mujoco on pypi"
-          (python3 -m pip index versions mujoco 2>&1 | head -3) || true
-          echo "== what the image ships under /opt/ros/jazzy/share"
-          ls /opt/ros/jazzy/share | grep -i -E 'webots|gazebo|nav2' | head -20
-          echo "== nav2 available to install?"
-          (apt-cache policy ros-jazzy-navigation2 ros-jazzy-nav2-bringup 2>&1 | head -12) || true
+          echo "== which webots packages exist"
+          apt-cache search webots | grep -i -E 'turtle|tiago|ros2 ' | head -12
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ros-jazzy-webots-ros2 ros-jazzy-webots-ros2-turtlebot python3-pip
+          echo "== where is the binary"
+          (which webots; webots --version) 2>&1 | head -5 || echo "no webots binary on PATH"
+          echo "== what the package installed"
+          ls /opt/ros/jazzy/share | grep -i webots | head -10
+      - name: the turtlebot launch and its arguments
+        timeout-minutes: 8
+        continue-on-error: true
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          echo "== arguments"
+          (ros2 launch webots_ros2_turtlebot robot_launch.py --show-args 2>&1 | head -40) || true
+      - name: headless turtlebot, and does a real scan come out
+        timeout-minutes: 12
+        continue-on-error: true
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          export WEBOTS_HOME=${WEBOTS_HOME:-/usr/local/webots}
+          export LIBGL_ALWAYS_SOFTWARE=1
+          (timeout 200 ros2 launch webots_ros2_turtlebot robot_launch.py mode:=fast headless:=true > /tmp/w.log 2>&1 &) || true
+          sleep 90
+          echo "== topics"; (ros2 topic list -t | head -30) || true
+          echo "== scan info"; (timeout 15 ros2 topic info /scan -v 2>&1 | head -12) || true
+          echo "== one scan message"; (timeout 25 ros2 topic echo /scan --once 2>&1 | head -20) || true
+          echo "== scan count and ranges"; (timeout 25 ros2 topic echo /scan --field ranges --once 2>&1 | head -5) || true
+          echo "== log tail"; tail -40 /tmp/w.log
+          pkill -f webots || true; pkill -f "ros2 launch" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webots-log
+          path: /tmp/w.log
+          if-no-files-found: warn
