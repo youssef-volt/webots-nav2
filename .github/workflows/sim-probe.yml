@@ -1,0 +1,32 @@
+name: sim-probe
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  what-is-available:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: ros:jazzy-ros-base
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: what the jazzy image already has for a headless simulator
+        run: |
+          apt-get update -qq
+          echo "== webots packages in the ROS index"
+          (apt-cache policy ros-jazzy-webots-ros2 ros-jazzy-webots-ros2-driver 2>&1 | head -20) || true
+          echo "== any webots at all"
+          (apt-cache search webots 2>&1 | head -10) || true
+          echo "== gazebo classic"
+          (apt-cache policy gazebo11 libgazebo11-dev ros-jazzy-gazebo-ros-pkgs 2>&1 | head -12) || true
+          echo "== mujoco on pypi"
+          (python3 -m pip index versions mujoco 2>&1 | head -3) || true
+          echo "== what the image ships under /opt/ros/jazzy/share"
+          ls /opt/ros/jazzy/share | grep -i -E 'webots|gazebo|nav2' | head -20
+          echo "== nav2 available to install?"
+          (apt-cache policy ros-jazzy-navigation2 ros-jazzy-nav2-bringup 2>&1 | head -12) || true
