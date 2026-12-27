@@ -1,10 +1,13 @@
 #ifndef WNAV_DRIVER_WNAVDRIVER_HPP
 #define WNAV_DRIVER_WNAVDRIVER_HPP
 
-#include <webots/Motor.hpp>
-#include <webots/PositionSensor.hpp>
-#include <webots/Lidar.hpp>
+// The Webots controller API in C only. The C++ classes cannot be mixed with the C functions in one
+// controller, and the driver calls the C functions, so including the C++ headers here is a warning
+// and a trap at the same time.
 #include <webots/robot.h>
+#include <webots/motor.h>
+#include <webots/position_sensor.h>
+#include <webots/lidar.h>
 
 #include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
