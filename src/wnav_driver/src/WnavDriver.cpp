@@ -1,5 +1,6 @@
 #include "wnav_driver/WnavDriver.hpp"
 
+#include <pluginlib/class_list_macros.hpp>
 #include <webots/robot.h>
 
 #include <cmath>
@@ -156,3 +157,8 @@ void WnavDriver::step()
   }
 }
 }  // namespace wnav_driver
+
+// pluginlib finds the class through this registration. Without it the library loads, the XML is
+// read, and creation fails with "Could not create class of type wnav_driver::WnavDriver" - which
+// reads like a name mismatch and is a missing export.
+PLUGINLIB_EXPORT_CLASS(wnav_driver::WnavDriver, webots_ros2_driver::PluginInterface)
