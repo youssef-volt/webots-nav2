@@ -55,7 +55,7 @@ def fail(reason):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--timeout", type=float, default=240.0, help="seconds to wait for the topics")
+    ap.add_argument("--timeout", type=float, default=420.0, help="seconds to wait for the topics")
     ap.add_argument("--speed", type=float, default=0.15, help="m/s commanded forward")
     ap.add_argument("--seconds", type=float, default=3.0, help="how long to drive")
     ap.add_argument("--min-distance", type=float, default=0.20, help="metres the odometry must show")
@@ -66,9 +66,19 @@ def main():
     probe = Probe(node)
 
     # 1. The topics. The simulator takes most of a minute to come up under xvfb, so this waits.
+    # Webots under xvfb takes between seventy seconds and four minutes to reach the controller,
+    # depending on how loaded the machine is, and the controller itself retries for fifty seconds
+    # while the world is still loading. So this waits, and says what it is waiting for while it does.
     deadline = time.monotonic() + args.timeout
+    last_report = 0.0
     while time.monotonic() < deadline and (not probe.odom or probe.scan is None):
         rclpy.spin_once(node, timeout_sec=0.2)
+        waited = args.timeout - (deadline - time.monotonic())
+        if waited - last_report >= 30.0:
+            last_report = waited
+            print("waiting %.0f s: odom messages %d, scan %s"
+                  % (waited, len(probe.odom), "yes" if probe.scan is not None else "no"),
+                  flush=True)
     if not probe.odom:
         return fail("/odom published nothing within %.0f s: the driver never ran or never "
                     "published odometry" % args.timeout)

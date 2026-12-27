@@ -60,7 +60,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
             source /opt/ros/jazzy/setup.bash; source install/setup.bash
             ros2 launch wnav_bringup sim.launch.py > /tmp/sim.log 2>&1 &
-            python3 src/check/drive_check.py --timeout 240
+            python3 src/check/drive_check.py --timeout 420
             rc=$?
             pkill -f webots; pkill -f "ros2 launch"
             exit $rc

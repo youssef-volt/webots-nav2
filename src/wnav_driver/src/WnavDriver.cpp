@@ -8,14 +8,6 @@
 
 namespace wnav_driver
 {
-namespace
-{
-double clampTo(double v, double lim)
-{
-  return v > lim ? lim : (v < -lim ? -lim : v);
-}
-}  // namespace
-
 void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
                       std::unordered_map<std::string, std::string> & parameters)
 {
@@ -25,9 +17,9 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
       auto it = parameters.find(key);
       return it == parameters.end() ? fallback : std::stod(it->second);
     };
-  mWheelRadius = number("wheel_radius", mWheelRadius);
-  mTrack = number("track", mTrack);
-  mMaxWheelSpeed = number("max_wheel_speed", mMaxWheelSpeed);
+  mDrive.wheel_radius = number("wheel_radius", mDrive.wheel_radius);
+  mDrive.track = number("track", mDrive.track);
+  mDrive.max_wheel_speed = number("max_wheel_speed", mDrive.max_wheel_speed);
 
   // The devices are named in the world file. A missing one is a build-time mistake in the model,
   // not something to paper over at run time, so it is reported loudly.
@@ -72,8 +64,10 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
   mTfBroadcaster = std::make_unique<tf2_ros::TransformBroadcaster>(*mNode);
 
   mLastStepTime = wb_robot_get_time();
-  RCLCPP_INFO(mNode->get_logger(), "drive up: wheel_radius %.4f m, track %.4f m",
-              mWheelRadius, mTrack);
+  RCLCPP_INFO(mNode->get_logger(),
+              "drive up: wheel_radius %.4f m, track %.4f m, wheel speed ceiling %.3f rad/s "
+              "(%.4f m/s)", mDrive.wheel_radius, mDrive.track, mDrive.max_wheel_speed,
+              mDrive.wheel_radius * mDrive.max_wheel_speed);
 }
 
 void WnavDriver::onCmdVel(const geometry_msgs::msg::TwistStamped::SharedPtr msg)
@@ -81,10 +75,9 @@ void WnavDriver::onCmdVel(const geometry_msgs::msg::TwistStamped::SharedPtr msg)
   // Differential kinematics: the two wheel speeds that give this body twist, clamped to what the
   // motors can do. The clamp is the point - a command the robot cannot follow is not silently
   // scaled into something that looks like it was followed.
-  const double v = msg->twist.linear.x;
-  const double w = msg->twist.angular.z;
-  mLeftCmd = clampTo((v - w * mTrack / 2.0) / mWheelRadius, mMaxWheelSpeed);
-  mRightCmd = clampTo((v + w * mTrack / 2.0) / mWheelRadius, mMaxWheelSpeed);
+  const auto wheels = mDrive.wheelSpeeds(msg->twist.linear.x, msg->twist.angular.z);
+  mLeftCmd = wheels.left;
+  mRightCmd = wheels.right;
   if (mLeftMotor) wb_motor_set_velocity(mLeftMotor, mLeftCmd);
   if (mRightMotor) wb_motor_set_velocity(mRightMotor, mRightCmd);
 }
@@ -101,42 +94,36 @@ void WnavDriver::publishOdometry(double dt)
     mHaveLast = true;
     return;
   }
-  const double dl = (left - mLeftLast) * mWheelRadius;
-  const double dr = (right - mRightLast) * mWheelRadius;
+  const double dl = (left - mLeftLast) * mDrive.wheel_radius;
+  const double dr = (right - mRightLast) * mDrive.wheel_radius;
   mLeftLast = left;
   mRightLast = right;
 
-  // Midpoint integration of the two wheel arcs, which is exact for a circular arc and the reason
-  // this does not simply add the average distance along the current heading.
-  const double ds = 0.5 * (dl + dr);
-  const double dtheta = (dr - dl) / mTrack;
-  mX += ds * std::cos(mYaw + 0.5 * dtheta);
-  mY += ds * std::sin(mYaw + 0.5 * dtheta);
-  mYaw += dtheta;
+  mPose = mDrive.integrate(mPose, dl, dr);
 
   const auto stamp = mNode->get_clock()->now();
   nav_msgs::msg::Odometry odom;
   odom.header.stamp = stamp;
   odom.header.frame_id = mOdomFrame;
   odom.child_frame_id = mBaseFrame;
-  odom.pose.pose.position.x = mX;
-  odom.pose.pose.position.y = mY;
-  odom.pose.pose.orientation.z = std::sin(mYaw / 2.0);
-  odom.pose.pose.orientation.w = std::cos(mYaw / 2.0);
+  odom.pose.pose.position.x = mPose.x;
+  odom.pose.pose.position.y = mPose.y;
+  odom.pose.pose.orientation.z = std::sin(mPose.yaw / 2.0);
+  odom.pose.pose.orientation.w = std::cos(mPose.yaw / 2.0);
   // The body twist this loop actually commanded, not the one it was asked for.
-  const double v = 0.5 * (mLeftCmd + mRightCmd) * mWheelRadius;
-  odom.twist.twist.linear.x = v;
-  odom.twist.twist.angular.z = (mRightCmd - mLeftCmd) * mWheelRadius / mTrack;
+  odom.twist.twist.linear.x = 0.5 * (mLeftCmd + mRightCmd) * mDrive.wheel_radius;
+  odom.twist.twist.angular.z =
+    (mRightCmd - mLeftCmd) * mDrive.wheel_radius / mDrive.track;
   mOdomPub->publish(odom);
 
   geometry_msgs::msg::TransformStamped tf;
   tf.header.stamp = stamp;
   tf.header.frame_id = mOdomFrame;
   tf.child_frame_id = mBaseFrame;
-  tf.transform.translation.x = mX;
-  tf.transform.translation.y = mY;
-  tf.transform.rotation.z = std::sin(mYaw / 2.0);
-  tf.transform.rotation.w = std::cos(mYaw / 2.0);
+  tf.transform.translation.x = mPose.x;
+  tf.transform.translation.y = mPose.y;
+  tf.transform.rotation.z = std::sin(mPose.yaw / 2.0);
+  tf.transform.rotation.w = std::cos(mPose.yaw / 2.0);
   mTfBroadcaster->sendTransform(tf);
   (void)dt;
 }

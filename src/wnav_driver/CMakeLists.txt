@@ -53,6 +53,11 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_plugin_loads test/test_plugin_loads.cpp)
   target_link_libraries(test_plugin_loads wnav_driver)
+  # The odometry arithmetic needs no simulator, no plugin and no controller library: it is a header
+  # and a test, so it runs in a millisecond and fails when the maths changes.
+  ament_add_gtest(test_differential_drive test/test_differential_drive.cpp)
+  target_include_directories(test_differential_drive PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 endif()
 
 install(TARGETS wnav_driver

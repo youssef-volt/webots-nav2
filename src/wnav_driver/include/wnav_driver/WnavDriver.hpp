@@ -19,6 +19,8 @@
 #include <string>
 #include <unordered_map>
 
+#include "wnav_driver/DifferentialDrive.hpp"
+
 #include "webots_ros2_driver/PluginInterface.hpp"
 #include "webots_ros2_driver/WebotsNode.hpp"
 
@@ -45,13 +47,13 @@ private:
   WbDeviceTag mLeftSensor = 0, mRightSensor = 0;
   WbDeviceTag mLidar = 0;
 
-  double mWheelRadius = 0.033;
-  double mTrack = 0.16;
-  double mMaxWheelSpeed = 6.28;
+  // The wheel radius, the track and the motor's ceiling, and the arithmetic between a body twist
+  // and the wheels. Kept in one struct so the same numbers cannot disagree with each other.
+  DifferentialDrive mDrive;
+  DifferentialDrive::Pose mPose{0.0, 0.0, 0.0};
 
   double mLeftLast = 0.0, mRightLast = 0.0;
   bool mHaveLast = false;
-  double mX = 0.0, mY = 0.0, mYaw = 0.0;
   double mLeftCmd = 0.0, mRightCmd = 0.0;
   double mLastStepTime = 0.0;
   double mLastScanTime = 0.0;

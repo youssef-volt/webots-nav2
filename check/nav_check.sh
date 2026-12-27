@@ -18,7 +18,7 @@ ros2 launch wnav_bringup nav.launch.py > /tmp/nav.log 2>&1 &
 launch_pid=$!
 
 # The action server only exists once bt_navigator has activated, which is after Webots has come up.
-for i in $(seq 1 120); do
+for i in $(seq 1 300); do
   if ros2 action list 2>/dev/null | grep -qx '/navigate_to_pose'; then
     echo "navigate_to_pose appeared after ${i}s"
     break
