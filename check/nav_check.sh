@@ -183,9 +183,17 @@ goal_pid=$!
 # controller_server -> /cmd_vel_nav -> velocity_smoother -> /cmd_vel_smoothed -> collision_monitor ->
 # /cmd_vel, and a rate of zero at one of them says where it stops. The driver reported zero
 # commands while the controller reported no progress, and no log line said which link was silent.
-for t in /cmd_vel_nav /cmd_vel_smoothed /cmd_vel; do
+for t in /cmd_vel_nav /cmd_vel_smoothed; do
   echo "== the rate on $t"
-  timeout 12 ros2 topic hz "$t" 2>&1 | grep -E "average rate|no new messages" | head -2
+  timeout 10 ros2 topic hz "$t" 2>&1 | grep -E "average rate" | head -2
+done
+
+# /cmd_vel carries two types, so "the rate on /cmd_vel" is not one question. Ask for a message of
+# each type by name: whichever answers is what is actually being published, and whichever does not
+# is what the driver is listening for.
+for t in geometry_msgs/msg/TwistStamped geometry_msgs/msg/Twist; do
+  echo "== one $t message on /cmd_vel"
+  timeout 12 ros2 topic echo /cmd_vel "$t" --once 2>&1 | head -4
 done
 
 wait "$goal_pid"
