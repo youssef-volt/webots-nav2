@@ -159,9 +159,15 @@ and a missing plugin export, each of which had been a silent no-op in the world.
 
 ## What a green run measures
 
-The numbers below are one green run's, and the badge at the top of this page is the run that made
-this commit green. Successive runs land within a few centimetres of them: over four green runs the
-drive path was 0.204 to 0.218 m, and the navigation error 0.244 to 0.290 m.
+The numbers below are from run 52091614934 at head 43a6090, the last commit to change anything the
+run exercises. Successive runs do not repeat them to the digit: across the six green runs so far the
+drive path was 0.2039 to 0.2183 m, and the distance from the goal where the robot came to rest was
+0.237 to 0.330 m.
+
+The stop distance moves because it is not a fixed number to begin with. Nav2's goal checker accepts
+the goal at `xy_goal_tolerance: 0.25` m, and the robot is still rolling when it does, so it comes to
+rest anywhere from just inside 0.25 m to a few centimetres past it. `check/nav_check.sh` accepts up
+to 0.35 m, and the worst run so far, 0.330 m, left 20 mm of that.
 
 Drive, from `check/drive_check.py`:
 
