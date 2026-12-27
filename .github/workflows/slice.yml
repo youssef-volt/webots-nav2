@@ -40,7 +40,6 @@ jobs:
           colcon build --event-handlers console_direct+ --cmake-args -DCMAKE_BUILD_TYPE=Release
       - name: the plugin really registers, and what the install actually contains
         timeout-minutes: 8
-        continue-on-error: true
         run: |
           source /opt/ros/jazzy/setup.bash
           cd src/ros2_ws
@@ -52,24 +51,23 @@ jobs:
           ./build/wnav_driver/test_plugin_loads 2>&1 | tail -20
       - name: the world runs, the scan arrives, and cmd_vel moves the robot
         timeout-minutes: 12
-        continue-on-error: true
         run: |
           source /opt/ros/jazzy/setup.bash
           cd src/ros2_ws
           source install/setup.bash
           export WEBOTS_HOME=/usr/local/webots LIBGL_ALWAYS_SOFTWARE=1
-          timeout 240 xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+          set +e
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
             source /opt/ros/jazzy/setup.bash; source install/setup.bash
             ros2 launch wnav_bringup sim.launch.py > /tmp/sim.log 2>&1 &
-            sleep 45
-            echo "== topics"; ros2 topic list | head -20
-            echo "== scan"; (timeout 20 ros2 topic echo /scan --once | head -14) || echo "NO SCAN"
-            echo "== odom before"; (timeout 15 ros2 topic echo /odom --once | head -12) || echo "NO ODOM"
-            echo "== drive 3 s"; (timeout 10 ros2 topic pub --rate 10 /cmd_vel geometry_msgs/msg/TwistStamped "{header: {frame_id: base_link}, twist: {linear: {x: 0.15}, angular: {z: 0.0}}}" > /dev/null) || true
-            echo "== odom after"; (timeout 15 ros2 topic echo /odom --once | head -12) || echo "NO ODOM"
-            echo "== log tail"; tail -30 /tmp/sim.log
-            pkill -f webots || true; pkill -f "ros2 launch" || true
-          ' || true
+            python3 src/check/drive_check.py --timeout 240
+            rc=$?
+            pkill -f webots; pkill -f "ros2 launch"
+            exit $rc
+          '
+          rc=$?
+          echo "== log tail"; tail -40 /tmp/sim.log
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

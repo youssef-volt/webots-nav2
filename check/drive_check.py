@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Prove that the simulation is running and that the robot answers a velocity command.
+
+This is the check the CI job runs. It is deliberately not a set of `ros2 topic echo` calls with
+`|| true` after them: a topic that never appears has to fail the run, and the number that decides
+the outcome is the distance the odometry reports, not the presence of a topic name.
+
+    python3 check/drive_check.py [--timeout 240] [--speed 0.15] [--seconds 3.0] [--min-distance 0.20]
+
+Exit code 0 only when every one of these holds:
+  * /odom is published, and its header says frame odom with a child frame of base_link
+  * /scan is published with 360 ranges, at least a quarter of them finite, and the finite ones are
+    inside the range limits the message itself declares
+  * a /cmd_vel of +x for `seconds` moves the odometry at least `min-distance` metres forward
+  * the robot's yaw stays within 0.15 rad while driving straight
+
+Every number it measured is printed on one line prefixed `RESULT`.
+"""
+import argparse
+import math
+import sys
+import time
+
+import rclpy
+from geometry_msgs.msg import TwistStamped
+from nav_msgs.msg import Odometry
+from sensor_msgs.msg import LaserScan
+
+
+class Probe:
+    def __init__(self, node):
+        self.node = node
+        self.odom = []
+        self.scan = None
+        self.cmd = node.create_publisher(TwistStamped, "/cmd_vel", rclpy.qos.QoSProfile(depth=1))
+        node.create_subscription(Odometry, "/odom", self._odom, 10)
+        node.create_subscription(LaserScan, "/scan", self._scan, 10)
+
+    def _odom(self, msg):
+        self.odom.append(msg)
+
+    def _scan(self, msg):
+        self.scan = msg
+
+    def spin_for(self, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            rclpy.spin_once(self.node, timeout_sec=0.05)
+
+
+def fail(reason):
+    print("FAIL: " + reason)
+    return 1
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--timeout", type=float, default=240.0, help="seconds to wait for the topics")
+    ap.add_argument("--speed", type=float, default=0.15, help="m/s commanded forward")
+    ap.add_argument("--seconds", type=float, default=3.0, help="how long to drive")
+    ap.add_argument("--min-distance", type=float, default=0.20, help="metres the odometry must show")
+    args = ap.parse_args()
+
+    rclpy.init()
+    node = rclpy.create_node("drive_check")
+    probe = Probe(node)
+
+    # 1. The topics. The simulator takes most of a minute to come up under xvfb, so this waits.
+    deadline = time.monotonic() + args.timeout
+    while time.monotonic() < deadline and (not probe.odom or probe.scan is None):
+        rclpy.spin_once(node, timeout_sec=0.2)
+    if not probe.odom:
+        return fail("/odom published nothing within %.0f s: the driver never ran or never "
+                    "published odometry" % args.timeout)
+    if probe.scan is None:
+        return fail("/scan published nothing within %.0f s" % args.timeout)
+
+    scan = probe.scan
+    ranges = list(scan.ranges)
+    finite = [r for r in ranges if math.isfinite(r)]
+    if len(ranges) != 360:
+        return fail("/scan carries %d ranges, the world asks for 360" % len(ranges))
+    if len(finite) < len(ranges) // 4:
+        return fail("/scan has only %d finite ranges of %d: the lidar is not seeing the arena"
+                    % (len(finite), len(ranges)))
+    if min(finite) < scan.range_min or max(finite) > scan.range_max:
+        return fail("/scan has a range outside its own declared limits [%g, %g]: %g..%g"
+                    % (scan.range_min, scan.range_max, min(finite), max(finite)))
+
+    first = probe.odom[-1]
+    if first.header.frame_id != "odom" or first.child_frame_id != "base_link":
+        return fail("/odom header is '%s' -> '%s', expected 'odom' -> 'base_link'"
+                    % (first.header.frame_id, first.child_frame_id))
+
+    # 2. The command. A TwistStamped at 10 Hz for `seconds`, then let the last one be consumed.
+    cmd = TwistStamped()
+    cmd.header.frame_id = "base_link"
+    cmd.twist.linear.x = args.speed
+    start = time.monotonic()
+    while time.monotonic() - start < args.seconds:
+        cmd.header.stamp = node.get_clock().now().to_msg()
+        probe.cmd.publish(cmd)
+        probe.spin_for(0.1)
+    stop = TwistStamped()
+    stop.header.frame_id = "base_link"
+    stop.header.stamp = node.get_clock().now().to_msg()
+    for _ in range(10):
+        probe.cmd.publish(stop)
+        probe.spin_for(0.05)
+    probe.spin_for(0.5)
+
+    # 3. What the odometry says. The path length, not the straight-line distance, so a robot that
+    #    wanders still has to show the motion.
+    poses = [(m.pose.pose.position.x, m.pose.pose.position.y) for m in probe.odom]
+    path = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(poses, poses[1:]))
+    dx = poses[-1][0] - poses[0][0]
+    yaw = 2.0 * math.atan2(probe.odom[-1].pose.pose.orientation.z,
+                           probe.odom[-1].pose.pose.orientation.w)
+    if path < args.min_distance:
+        return fail("drove %.4f m of path (x advanced %.4f m) for a %.2f m/s command over %.1f s; "
+                    "%.2f m was required" % (path, dx, args.speed, args.seconds, args.min_distance))
+    if abs(yaw) > 0.15:
+        return fail("yaw drifted to %.4f rad while driving straight" % yaw)
+
+    print("RESULT odom_messages=%d scan_ranges=%d scan_finite=%d scan_min=%.3f scan_max=%.3f "
+          "path_m=%.4f x_m=%.4f yaw_rad=%.4f commanded=%.3f m/s for %.1f s"
+          % (len(probe.odom), len(ranges), len(finite), min(finite), max(finite),
+             path, dx, yaw, args.speed, args.seconds))
+    print("PASS")
+    node.destroy_node()
+    rclpy.shutdown()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
