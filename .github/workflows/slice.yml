@@ -70,7 +70,15 @@ jobs:
             # matched this script's own command line and killed the step after the check had
             # already passed, and a process-group kill took the shell with it.
             kill -INT "$launch_pid" 2>/dev/null || true
-            sleep 3
+            sleep 2
+            # pkill -x matches the process name exactly, so this cannot match the shell running the
+            # script the way a -f pattern did. A Webots left running holds the IPC port and the next
+            # step's simulator cannot start: its controller then crash-loops against a socket that
+            # belongs to the old instance, while the old one keeps publishing /odom.
+            pkill -x webots 2>/dev/null || true
+            pkill -f 'scripts/webots-controller' 2>/dev/null || true
+            sleep 2
+            pgrep -x webots > /dev/null && echo "WARNING: a Webots process is still running"
             exit $rc
           '
           rc=$?

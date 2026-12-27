@@ -32,9 +32,22 @@ stop() {
   tail -40 /tmp/nav.log
   [ -n "$nav2_pid" ] && kill -INT "$nav2_pid" 2>/dev/null
   kill -INT "$launch_pid" 2>/dev/null || true
-  sleep 3
+  sleep 2
+  pkill -x webots 2>/dev/null || true
+  pkill -f 'scripts/webots-controller' 2>/dev/null || true
+  sleep 2
   exit "$1"
 }
+
+# A Webots left over from an earlier step holds the IPC port, and this run's simulator then cannot
+# start: its controller crash-loops against the old socket while the old instance keeps publishing
+# /odom, so the check sees odometry from a simulation it did not start.
+if pgrep -x webots > /dev/null; then
+  echo "a Webots from an earlier step is still running; stopping it"
+  pkill -x webots 2>/dev/null || true
+  pkill -f 'scripts/webots-controller' 2>/dev/null || true
+  sleep 3
+fi
 
 # $1 label, $2 budget in seconds, $3 command that succeeds when the thing is true
 wait_for() {
