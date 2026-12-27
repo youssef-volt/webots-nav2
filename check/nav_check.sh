@@ -27,8 +27,7 @@ echo "simulators already running:"
 ps -eo pid,comm,args | grep -iE 'webots' | grep -v grep | head -10 || true
 echo "port 1234:"; (ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null) | grep 1234 || echo "  nothing listening"
 
-# A port of its own, so a simulator that survived the previous step cannot be mistaken for this one.
-ros2 launch wnav_bringup sim.launch.py port:=1235 > /tmp/nav.log 2>&1 &
+ros2 launch wnav_bringup sim.launch.py > /tmp/nav.log 2>&1 &
 launch_pid=$!
 nav2_pid=""
 
