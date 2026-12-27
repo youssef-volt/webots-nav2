@@ -48,15 +48,32 @@ stop() {
 # IPC socket, so a new simulator starts, cannot attach, and its controller restarts in a loop while
 # /odom keeps arriving from the step before. All three are matched by exact process name: a -f
 # pattern matches the script that runs it.
-stop_sim() {
-  for name in driver webots-bin webots; do
-    pgrep -x "$name" | xargs -r kill -TERM 2>/dev/null || true
-  done
-  sleep 3
+alive() {
+  pgrep -x driver > /dev/null || pgrep -x webots-bin > /dev/null || pgrep -x webots > /dev/null
 }
-if pgrep -x driver > /dev/null || pgrep -x webots-bin > /dev/null || pgrep -x webots > /dev/null; then
+
+stop_sim() {
+  for sig in TERM KILL; do
+    for name in driver webots-bin webots; do
+      pgrep -x "$name" | xargs -r kill -"$sig" 2>/dev/null || true
+    done
+    for i in $(seq 1 20); do
+      alive || return 0
+      sleep 0.5
+    done
+    echo "the earlier simulation survived SIG${sig}"
+  done
+  return 1
+}
+
+if alive; then
   echo "a simulation from an earlier step is still running; stopping it"
-  stop_sim
+  if ! stop_sim; then
+    echo "FAIL: a simulation from an earlier step cannot be stopped, so anything this check"
+    echo "      measures afterwards would be that simulation's, not its own"
+    exit 14
+  fi
+  echo "the earlier simulation is gone"
 fi
 
 # $1 label, $2 budget in seconds, $3 command that succeeds when the thing is true
