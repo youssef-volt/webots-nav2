@@ -1,0 +1,42 @@
+name: nav2-probe
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  what-nav2-and-webots-give-us:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: ros:jazzy-ros-base
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: install
+        timeout-minutes: 15
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg
+          curl -fsSL https://cyberbotics.com/Cyberbotics.asc | gpg --dearmor -o /usr/share/keyrings/cyberbotics.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cyberbotics.gpg] http://cyberbotics.com/debian/ binary-amd64/" > /etc/apt/sources.list.d/cyberbotics.list
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            webots ros-jazzy-webots-ros2 ros-jazzy-webots-ros2-turtlebot python3-pil python3-numpy \
+            ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox \
+            ros-jazzy-tf2-ros ros-jazzy-tf2-geometry-msgs \
+            libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 xvfb
+      - name: what is in the packages
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          echo "== nav2 executables"; ros2 pkg executables nav2_bringup | head -10
+          echo "== nav2 bringup share"; ls "$(ros2 pkg prefix nav2_bringup)/share/nav2_bringup" | head -20
+          echo "== the turtlebot package share"; ls "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot" | head -20
+          echo "== its protos"; ls "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/protos" 2>/dev/null | head -10
+          echo "== its worlds"; ls "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/worlds" 2>/dev/null | head -10
+          echo "== its launch"; ls "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/launch" 2>/dev/null
+          echo "== the burger proto, first lines"; head -40 "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/protos/TurtleBot3Burger.proto" 2>/dev/null
+          echo "== the example world"; head -60 "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/worlds/turtlebot3_burger_example.wbt" 2>/dev/null
