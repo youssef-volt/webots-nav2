@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  what-nav2-and-webots-give-us:
+  read-the-shipped-launch-and-world:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container:
@@ -25,18 +25,15 @@ jobs:
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             webots ros-jazzy-webots-ros2 ros-jazzy-webots-ros2-turtlebot python3-pil python3-numpy \
-            ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-slam-toolbox \
-            ros-jazzy-tf2-ros ros-jazzy-tf2-geometry-msgs \
+            ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
             libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 xvfb
-      - name: what is in the packages
+      - name: the launch file, the world, and where the proto lives
         run: |
           source /opt/ros/jazzy/setup.bash
-          echo "== nav2 executables"; ros2 pkg executables nav2_bringup | head -10
-          echo "== nav2 bringup share"; ls "$(ros2 pkg prefix nav2_bringup)/share/nav2_bringup" | head -20
-          echo "== the turtlebot package share"; ls "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot" | head -20
-          echo "== its protos"; ls "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/protos" 2>/dev/null | head -10
-          echo "== its worlds"; ls "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/worlds" 2>/dev/null | head -10
-          echo "== its launch"; ls "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/launch" 2>/dev/null
-          echo "== the burger proto, first lines"; head -40 "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/protos/TurtleBot3Burger.proto" 2>/dev/null
-          echo "== the example world"; head -60 "$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot/worlds/turtlebot3_burger_example.wbt" 2>/dev/null
+          T="$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot"
+          echo "== launch/robot_launch.py"; cat "$T/launch/robot_launch.py"
+          echo "== worlds"; ls "$T/worlds"
+          echo "== the example world"; cat "$T/worlds/turtlebot3_burger_example.wbt"
+          echo "== the proto in webots home"; ls /usr/local/webots/projects/robots/robotis/turtlebot/protos 2>/dev/null | head
+          echo "== nav2 bringup launch"; ls "$(ros2 pkg prefix nav2_bringup)/share/nav2_bringup/launch" | head -20
