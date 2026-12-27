@@ -159,9 +159,8 @@ and a missing plugin export, each of which had been a silent no-op in the world.
 
 ## What the last run measured
 
-Numbers from run [52088127824](https://github.com/youssef-volt/webots-nav2/actions/runs/52088127824), the
-green build of the commit this README ships with. Both steps passed; the workflow fails if either
-does.
+Numbers from the run that made this commit green - the badge at the top of this page is that run.
+Both steps passed; the workflow fails if either does.
 
 Drive, from `check/drive_check.py`:
 
