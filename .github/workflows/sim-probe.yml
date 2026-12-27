@@ -7,7 +7,7 @@ on:
 jobs:
   webots-headless-lidar:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     container:
       image: ros:jazzy-ros-base
       options: --user root
@@ -15,50 +15,54 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: install the webots simulator itself, then the ros packages
+      - name: install webots, its Qt dependencies, and the ros interface
         timeout-minutes: 15
         run: |
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg
-          # The ros-jazzy-webots-ros2 packages are the interface only; the simulator is Cyberbotics'
-          # own deb and comes from their apt repository. That is the part the first probe found
-          # missing: the packages installed cleanly and there was no `webots` binary on PATH.
           curl -fsSL https://cyberbotics.com/Cyberbotics.asc | gpg --dearmor -o /usr/share/keyrings/cyberbotics.gpg
           echo "deb [signed-by=/usr/share/keyrings/cyberbotics.gpg] http://cyberbotics.com/debian/ binary-amd64/" > /etc/apt/sources.list.d/cyberbotics.list
           apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends webots
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ros-jazzy-webots-ros2 ros-jazzy-webots-ros2-turtlebot python3-pip
-          echo "== where is the binary"
-          (which webots; webots --version) 2>&1 | head -5 || echo "no webots binary on PATH"
-          echo "== WEBOTS_HOME"; ls -d /usr/share/webots 2>/dev/null || true
-          echo "== what the ros packages installed"
-          ls /opt/ros/jazzy/share | grep -i webots | head -12
-      - name: the turtlebot launch and its arguments
-        timeout-minutes: 8
+            webots ros-jazzy-webots-ros2 ros-jazzy-webots-ros2-turtlebot \
+            libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 \
+            xvfb imagemagick
+          echo "== binary"; which webots; ls -d /usr/local/webots
+          echo "== version under a display"; xvfb-run -a webots --version 2>&1 | head -5
+      - name: A - turtlebot under a virtual display, does /scan carry a message
+        timeout-minutes: 10
         continue-on-error: true
         run: |
           source /opt/ros/jazzy/setup.bash
-          echo "== arguments"
-          (ros2 launch webots_ros2_turtlebot robot_launch.py --show-args 2>&1 | head -40) || true
-      - name: headless turtlebot, and does a real scan come out
-        timeout-minutes: 12
+          export WEBOTS_HOME=/usr/local/webots LIBGL_ALWAYS_SOFTWARE=1
+          timeout 260 xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            source /opt/ros/jazzy/setup.bash
+            ros2 launch webots_ros2_turtlebot robot_launch.py mode:=fast > /tmp/A.log 2>&1 &
+            sleep 100
+            echo "== topics"; ros2 topic list -t | head -30
+            echo "== scan info"; (timeout 15 ros2 topic info /scan -v | head -10) || echo "no /scan"
+            echo "== one scan"; (timeout 25 ros2 topic echo /scan --once | head -25) || echo "NO SCAN MESSAGE"
+            echo "== log tail"; tail -30 /tmp/A.log
+            pkill -f webots || true; pkill -f "ros2 launch" || true
+          ' || true
+      - name: B - the same, with no display at all (Qt offscreen)
+        timeout-minutes: 10
         continue-on-error: true
         run: |
           source /opt/ros/jazzy/setup.bash
-          export WEBOTS_HOME=/usr/share/webots
-          export LIBGL_ALWAYS_SOFTWARE=1
-          (timeout 200 ros2 launch webots_ros2_turtlebot robot_launch.py mode:=fast headless:=true > /tmp/w.log 2>&1 &) || true
-          sleep 90
-          echo "== topics"; (ros2 topic list -t | head -30) || true
-          echo "== scan info"; (timeout 15 ros2 topic info /scan -v 2>&1 | head -12) || true
-          echo "== one scan message"; (timeout 25 ros2 topic echo /scan --once 2>&1 | head -20) || true
-          echo "== scan count and ranges"; (timeout 25 ros2 topic echo /scan --field ranges --once 2>&1 | head -5) || true
-          echo "== log tail"; tail -40 /tmp/w.log
+          export WEBOTS_HOME=/usr/local/webots LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=offscreen
+          (timeout 220 ros2 launch webots_ros2_turtlebot robot_launch.py mode:=fast > /tmp/B.log 2>&1 &) || true
+          sleep 100
+          echo "== topics"; ros2 topic list -t | head -30
+          echo "== one scan"; (timeout 25 ros2 topic echo /scan --once | head -25) || echo "NO SCAN MESSAGE"
+          echo "== log tail"; tail -30 /tmp/B.log
           pkill -f webots || true; pkill -f "ros2 launch" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: webots-log
-          path: /tmp/w.log
+          name: webots-logs
+          path: |
+            /tmp/A.log
+            /tmp/B.log
           if-no-files-found: warn
