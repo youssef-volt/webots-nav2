@@ -90,8 +90,13 @@ wait_for "the five lifecycle nodes to be active" 180 "all_active" || {
   stop 11
 }
 
-wait_for "a map -> base_link transform" 90 \
-  "timeout 5 ros2 run tf2_ros tf2_echo map base_link 2>/dev/null | grep -q Translation" || stop 12
+# tf2_echo has to be told to use the simulation's clock. Without it the tool looks up the transform
+# at wall-clock time (about 1.8e9 s) in a cache that holds simulation time (a few seconds), fails,
+# and reports no transform while the transform is there.
+wait_for "a map -> base_link transform" 120 \
+  "timeout 8 ros2 run tf2_ros tf2_echo map base_link --ros-args -p use_sim_time:=true 2>/dev/null | grep -q Translation" || stop 12
+
+echo "amcl's pose: $(timeout 8 ros2 topic echo /amcl_pose --once 2>/dev/null | head -12 | tr '\n' ' ')"
 
 ros2 run wnav_goal goal_client --ros-args -p use_sim_time:=true \
   -p goal_x:="$goal_x" -p goal_y:="$goal_y" -p tolerance_m:=0.35 -p timeout_s:=240.0
