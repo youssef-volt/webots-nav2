@@ -62,15 +62,15 @@ jobs:
           set +e
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
             source /opt/ros/jazzy/setup.bash; source install/setup.bash
-            setsid ros2 launch wnav_bringup sim.launch.py > /tmp/sim.log 2>&1 &
+            ros2 launch wnav_bringup sim.launch.py > /tmp/sim.log 2>&1 &
             launch_pid=$!
             python3 src/check/drive_check.py --timeout 600
             rc=$?
-            # The negative pid is the process group setsid gave the launch, so this stops Webots and
-            # the controller with it. pkill -f "ros2 launch" matched this script's own command line
-            # and killed the step after the check had already passed.
-            kill -TERM -"$launch_pid" 2>/dev/null
-            wait "$launch_pid" 2>/dev/null
+            # Only the launch is signalled, and by pid. Every pattern-based kill tried here also
+            # matched this script's own command line and killed the step after the check had
+            # already passed, and a process-group kill took the shell with it.
+            kill -INT "$launch_pid" 2>/dev/null || true
+            sleep 3
             exit $rc
           '
           rc=$?
