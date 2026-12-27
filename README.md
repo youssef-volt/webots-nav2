@@ -157,6 +157,33 @@ pluginlib to construct the driver by the name the world uses, which is the same 
 simulator will ask. That second test is two milliseconds and it is what found both a missing rpath
 and a missing plugin export, each of which had been a silent no-op in the world.
 
+## What the last run measured
+
+Numbers from run [52088127824](https://github.com/youssef-volt/webots-nav2/actions/runs/52088127824), the
+green build of the commit this README ships with. Both steps passed; the workflow fails if either
+does.
+
+Drive, from `check/drive_check.py`:
+
+```
+RESULT rest_path_m=0.0000 odom_messages=183 scan_ranges=360 scan_finite=360 scan_min=1.006
+       scan_max=3.500 path_m=0.2087 x_m=0.2087 yaw_rad=0.0000 commanded=0.150 m/s
+       for 1.98 s of simulation time
+```
+
+Navigation, from `wnav_goal`:
+
+```
+RESULT status=4 final_x=-0.188 final_y=2.036 error_m=0.249 tolerance_m=0.350
+       plan_length_m=4.888 straight_line_m=4.652
+```
+
+Read together: the robot is still to within 0.0000 m before anything is commanded; its lidar sees
+all 360 beams between 1.006 and 3.500 m; a 0.15 m/s command moves it 0.2087 m with no yaw drift;
+and Nav2 then plans a 4.888 m route to a goal 4.652 m away in a straight line and drives it,
+stopping 0.249 m from the goal. The plan is 0.236 m longer than the straight line because it goes
+round the pillar at (0, 1) rather than through it.
+
 ## Limits
 
 These are the things this repo does not do or cannot promise, written down rather than left in a log.
