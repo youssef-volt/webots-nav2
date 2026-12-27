@@ -25,6 +25,10 @@ from webots_ros2_driver.webots_controller import WebotsController
 def generate_launch_description():
     share = get_package_share_directory("wnav_bringup")
     mode = LaunchConfiguration("mode")
+    # The IPC port the controller and the simulator meet on. It is an argument so a second
+    # simulation - a check that runs after another one - cannot land on a port a surviving process
+    # still holds, which looks like a controller that will not attach and a robot that is missing.
+    port = LaunchConfiguration("port")
     world = LaunchConfiguration("world")
 
     # No ros2_supervisor. That option injects a second Robot into the world whose controller
@@ -34,10 +38,12 @@ def generate_launch_description():
     webots = WebotsLauncher(
         world=os.path.join(share, "worlds", "arena.wbt"),
         mode=mode,
+        port=port,
     )
 
     robot = WebotsController(
         robot_name="wnav",
+        port=port,
         parameters=[{
             "robot_description": os.path.join(share, "resource", "wnav_robot.urdf"),
             # The driver reads time from Webots directly and stamps with it; it must not also try
@@ -50,5 +56,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("mode", default_value="realtime",
                               description="Webots startup mode"),
+        DeclareLaunchArgument("port", default_value="1234",
+                              description="Webots IPC port"),
         webots, robot,
     ])

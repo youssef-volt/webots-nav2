@@ -23,7 +23,12 @@ export WEBOTS_HOME=/usr/local/webots LIBGL_ALWAYS_SOFTWARE=1
 # The robot first, the navigation stack after. Starting both in one second starves Webots while it
 # loads the world on a two-core runner, and the driver's controller gives up before the robot is
 # listed - twelve restarts and no simulation.
-ros2 launch wnav_bringup sim.launch.py > /tmp/nav.log 2>&1 &
+echo "simulators already running:"
+ps -eo pid,comm,args | grep -iE 'webots' | grep -v grep | head -10 || true
+echo "port 1234:"; (ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null) | grep 1234 || echo "  nothing listening"
+
+# A port of its own, so a simulator that survived the previous step cannot be mistaken for this one.
+ros2 launch wnav_bringup sim.launch.py port:=1235 > /tmp/nav.log 2>&1 &
 launch_pid=$!
 nav2_pid=""
 
@@ -82,6 +87,8 @@ restarts=$(grep -c 'webots_controller_wnav.*process started' /tmp/nav.log)
 echo "the Webots controller has started $restarts time(s)"
 if [ "$restarts" -gt 2 ]; then
   echo "FAIL: the Webots controller is restarting, so the simulation is not staying up"
+  echo "processes now:"
+  ps -eo pid,comm,args | grep -iE 'webots' | grep -v grep | head -10 || true
   grep -inE "error|died|failure|exception|segmentation|abort|retrying" /tmp/nav.log | head -20
   stop 13
 fi
