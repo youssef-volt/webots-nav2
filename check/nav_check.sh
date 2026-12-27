@@ -117,7 +117,8 @@ ros2 launch wnav_bringup nav2.launch.py >> /tmp/nav.log 2>&1 &
 nav2_pid=$!
 
 all_active() {
-  for n in bt_navigator controller_server planner_server amcl map_server; do
+  for n in bt_navigator controller_server planner_server smoother_server behavior_server \
+           waypoint_follower velocity_smoother collision_monitor amcl map_server; do
     state=$(timeout 5 ros2 lifecycle get "/$n" 2>/dev/null | head -1)
     case "$state" in
       active*) ;;
@@ -127,8 +128,9 @@ all_active() {
   return 0
 }
 
-wait_for "the five lifecycle nodes to be active" 180 "all_active" || {
-  for n in bt_navigator controller_server planner_server amcl map_server; do
+wait_for "the ten lifecycle nodes to be active" 180 "all_active" || {
+  for n in bt_navigator controller_server planner_server smoother_server behavior_server \
+           waypoint_follower velocity_smoother collision_monitor amcl map_server; do
     echo "  $n: $(timeout 5 ros2 lifecycle get "/$n" 2>&1 | head -1)"
   done
   stop 11
@@ -166,6 +168,12 @@ if [ "$i" -ge 120 ]; then
   echo "  amcl $(pose_of /amcl_pose)"
   stop 12
 fi
+
+# Who publishes the command the robot obeys, and with what QoS. The driver received zero commands
+# in run 52077884805 while the controller reported no progress; this says which link in the chain
+# is missing rather than which one is suspected.
+echo "== /cmd_vel publishers"
+timeout 10 ros2 topic info /cmd_vel -v 2>&1 | grep -E "Type:|Publisher count|Subscription count|Node name|Reliability|Durability" | head -24
 
 ros2 run wnav_goal goal_client --ros-args -p use_sim_time:=true \
   -p goal_x:="$goal_x" -p goal_y:="$goal_y" -p tolerance_m:=0.35 -p timeout_s:=240.0
