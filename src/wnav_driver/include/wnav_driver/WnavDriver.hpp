@@ -12,6 +12,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <nav_msgs/msg/odometry.hpp>
+#include <rosgraph_msgs/msg/clock.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <tf2_ros/transform_broadcaster.h>
 
@@ -72,6 +73,9 @@ private:
   rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr mCmdVelSub;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr mOdomPub;
   rclcpp::Publisher<sensor_msgs::msg::LaserScan>::SharedPtr mScanPub;
+  //: The simulation's clock. Webots is the only thing that knows how much time has passed, so the
+  //: driver publishes it, and every node that runs with use_sim_time follows this topic.
+  rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr mClockPub;
   std::unique_ptr<tf2_ros::TransformBroadcaster> mTfBroadcaster;
 };
 }  // namespace wnav_driver

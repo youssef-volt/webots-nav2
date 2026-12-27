@@ -8,6 +8,16 @@
 
 namespace wnav_driver
 {
+namespace
+{
+//: A Webots time in seconds as a ROS time. The simulator's clock starts at zero, so these stamps
+//: are small; every node with use_sim_time reads the same numbers from /clock.
+rclcpp::Time toRosTime(double seconds)
+{
+  return rclcpp::Time(static_cast<int64_t>(std::llround(seconds * 1e9)));
+}
+}  // namespace
+
 void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
                       std::unordered_map<std::string, std::string> & parameters)
 {
@@ -61,6 +71,7 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
     std::bind(&WnavDriver::onCmdVel, this, std::placeholders::_1));
   mOdomPub = mNode->create_publisher<nav_msgs::msg::Odometry>("/odom", rclcpp::QoS(10));
   mScanPub = mNode->create_publisher<sensor_msgs::msg::LaserScan>("/scan", rclcpp::QoS(1));
+  mClockPub = mNode->create_publisher<rosgraph_msgs::msg::Clock>("/clock", rclcpp::ClockQoS());
   mTfBroadcaster = std::make_unique<tf2_ros::TransformBroadcaster>(*mNode);
 
   mLastStepTime = wb_robot_get_time();
@@ -113,7 +124,7 @@ void WnavDriver::publishOdometry(double dt)
 
   mPose = mDrive.integrate(mPose, dl, dr);
 
-  const auto stamp = mNode->get_clock()->now();
+  const auto stamp = toRosTime(wb_robot_get_time());
   nav_msgs::msg::Odometry odom;
   odom.header.stamp = stamp;
   odom.header.frame_id = mOdomFrame;
@@ -151,7 +162,7 @@ void WnavDriver::publishScan()
   if (t <= 0.0) return;
 
   sensor_msgs::msg::LaserScan scan;
-  scan.header.stamp = mNode->get_clock()->now();
+  scan.header.stamp = toRosTime(t);
   scan.header.frame_id = "lidar_link";
   scan.angle_min = static_cast<float>(wb_lidar_get_fov(mLidar) * -0.5);
   scan.angle_increment = static_cast<float>(wb_lidar_get_fov(mLidar) / width);
@@ -181,6 +192,10 @@ void WnavDriver::step()
   }
   const double dt = now - mLastStepTime;
   mLastStepTime = now;
+  rosgraph_msgs::msg::Clock clock;
+  clock.clock = toRosTime(now);
+  mClockPub->publish(clock);
+
   publishOdometry(dt);
   if (mLidar && now - mLastScanTime >= 0.1) {
     mLastScanTime = now;

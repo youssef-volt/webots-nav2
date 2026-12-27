@@ -21,17 +21,22 @@ def generate_launch_description():
     mode = LaunchConfiguration("mode")
     world = LaunchConfiguration("world")
 
+    # No ros2_supervisor. That option injects a second Robot into the world whose controller
+    # publishes /clock; if that controller does not come up, Webots waits for it before every step
+    # and the whole simulation stands still while every other node looks healthy. The driver
+    # publishes /clock itself from the simulator's own time, so there is one clock and one owner.
     webots = WebotsLauncher(
         world=os.path.join(share, "worlds", "arena.wbt"),
         mode=mode,
-        ros2_supervisor=True,
     )
 
     robot = WebotsController(
         robot_name="wnav",
         parameters=[{
             "robot_description": os.path.join(share, "resource", "wnav_robot.urdf"),
-            "use_sim_time": True,
+            # The driver reads time from Webots directly and stamps with it; it must not also try
+            # to follow the /clock it publishes.
+            "use_sim_time": False,
         }],
         respawn=True,
     )
