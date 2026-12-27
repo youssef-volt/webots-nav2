@@ -1,4 +1,15 @@
 <robot name="wnav">
+  <!-- The driver builds its TF from this description, and a robot with no links is not a URDF it
+       will accept: the first version of this file carried only the plugin and the driver rejected
+       it with "Invalid URDF, it doesn't contain a <robot> tag". The two links are the frames the
+       drive and the scan actually use. -->
+  <link name="base_link"/>
+  <link name="lidar_link"/>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0 0 0.075" rpy="0 0 0"/>
+  </joint>
   <plugin type="wnav_driver::WnavDriver">
     <wheel_radius>0.033</wheel_radius>
     <track>0.18</track>

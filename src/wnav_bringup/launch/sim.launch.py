@@ -12,7 +12,6 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
 from webots_ros2_driver.webots_launcher import WebotsLauncher
 from webots_ros2_driver.webots_controller import WebotsController
 
@@ -37,16 +36,11 @@ def generate_launch_description():
         respawn=True,
     )
 
-    # The lidar sits on the robot's centre line; the drive publishes odom -> base_link itself.
-    lidar_tf = Node(
-        package="tf2_ros",
-        executable="static_transform_publisher",
-        output="screen",
-        arguments=["--frame-id", "base_link", "--child-frame-id", "lidar_link"],
-    )
+    # base_link -> lidar_link comes from the robot description above, published by the driver's own
+    # robot_state_publisher. A second static copy of the same transform would be a duplicate frame.
 
     return LaunchDescription([
         DeclareLaunchArgument("mode", default_value="realtime",
                               description="Webots startup mode"),
-        webots, robot, lidar_tf,
+        webots, robot,
     ])
