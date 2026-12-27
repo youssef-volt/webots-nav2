@@ -1,8 +1,6 @@
 <robot name="wnav">
   <!-- The driver builds its TF from this description, and a robot with no links is not a URDF it
-       will accept: the first version of this file carried only the plugin and the driver rejected
-       it with "Invalid URDF, it doesn't contain a <robot> tag". The two links are the frames the
-       drive and the scan actually use. -->
+       will accept. The two links are the frames the drive and the scan actually use. -->
   <link name="base_link"/>
   <link name="lidar_link"/>
   <joint name="lidar_joint" type="fixed">
@@ -10,9 +8,14 @@
     <child link="lidar_link"/>
     <origin xyz="0 0 0.075" rpy="0 0 0"/>
   </joint>
-  <plugin type="wnav_driver::WnavDriver">
-    <wheel_radius>0.033</wheel_radius>
-    <track>0.18</track>
-    <max_wheel_speed>6.28</max_wheel_speed>
-  </plugin>
+  <!-- Plugins are read from a <webots> element, not from the robot root: WebotsNode.cpp keeps
+       `robotXMLElement->FirstChildElement("webots")` and walks the plugins under it. A <plugin>
+       anywhere else is ignored in silence, which is what kept this drive off the graph. -->
+  <webots>
+    <plugin type="wnav_driver::WnavDriver">
+      <wheel_radius>0.033</wheel_radius>
+      <track>0.18</track>
+      <max_wheel_speed>6.28</max_wheel_speed>
+    </plugin>
+  </webots>
 </robot>
