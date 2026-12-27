@@ -14,7 +14,7 @@ source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 export WEBOTS_HOME=/usr/local/webots LIBGL_ALWAYS_SOFTWARE=1
 
-ros2 launch wnav_bringup nav.launch.py > /tmp/nav.log 2>&1 &
+setsid ros2 launch wnav_bringup nav.launch.py > /tmp/nav.log 2>&1 &
 launch_pid=$!
 
 # The action server only exists once bt_navigator has activated, which is after Webots has come up.
@@ -30,8 +30,7 @@ ros2 run wnav_goal goal_client --ros-args -p use_sim_time:=true \
   -p goal_x:="$goal_x" -p goal_y:="$goal_y" -p tolerance_m:=0.35 -p timeout_s:=240.0
 rc=$?
 
-kill "$launch_pid" 2>/dev/null
-pkill -f webots 2>/dev/null
-pkill -f "ros2 launch" 2>/dev/null
-sleep 2
+# The negative pid is the process group setsid gave the launch: Webots and the controller go with it.
+kill -TERM -"$launch_pid" 2>/dev/null
+wait "$launch_pid" 2>/dev/null
 exit "$rc"

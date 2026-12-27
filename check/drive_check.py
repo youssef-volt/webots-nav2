@@ -129,6 +129,7 @@ def main():
     cmd.header.frame_id = "base_link"
     cmd.twist.linear.x = args.speed
     start = time.monotonic()
+    first_odom_at_command = len(probe.odom)
     travelled = 0.0
     while time.monotonic() - start < args.max_seconds:
         cmd.header.stamp = node.get_clock().now().to_msg()
@@ -161,8 +162,11 @@ def main():
     if abs(yaw) > 0.15:
         return fail("yaw drifted to %.4f rad while driving straight" % yaw)
 
-    sim_seconds = (probe.odom[-1].header.stamp.sec + probe.odom[-1].header.stamp.nanosec * 1e-9) - \
-                  (probe.odom[0].header.stamp.sec + probe.odom[0].header.stamp.nanosec * 1e-9)
+    def stamp_of(msg):
+        return msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+
+    start_msg = probe.odom[min(first_odom_at_command, len(probe.odom) - 1)]
+    sim_seconds = stamp_of(probe.odom[-1]) - stamp_of(start_msg)
     print("RESULT odom_messages=%d scan_ranges=%d scan_finite=%d scan_min=%.3f scan_max=%.3f "
           "path_m=%.4f x_m=%.4f yaw_rad=%.4f commanded=%.3f m/s for %.2f s of simulation time "
           "(%.1f s of wall clock) in %d odometry messages"

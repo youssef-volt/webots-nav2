@@ -12,6 +12,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 from webots_ros2_driver.webots_launcher import WebotsLauncher
 from webots_ros2_driver.webots_controller import WebotsController
 
@@ -30,6 +31,20 @@ def generate_launch_description():
         mode=mode,
     )
 
+    # The driver pushes the real robot description into this node (set_robot_state_publisher below),
+    # so it starts with a placeholder. Without a robot_state_publisher there is no base_link ->
+    # lidar_link transform, the scan arrives in a frame nothing can transform from, and Nav2 sees a
+    # lidar that reports nothing - which looks like a broken lidar and is a missing node.
+    robot_state_publisher = Node(
+        package="robot_state_publisher",
+        executable="robot_state_publisher",
+        output="screen",
+        parameters=[{
+            "robot_description": '<robot name=""><link name=""/></robot>',
+            "use_sim_time": True,
+        }],
+    )
+
     robot = WebotsController(
         robot_name="wnav",
         parameters=[{
@@ -37,15 +52,13 @@ def generate_launch_description():
             # The driver reads time from Webots directly and stamps with it; it must not also try
             # to follow the /clock it publishes.
             "use_sim_time": False,
+            "set_robot_state_publisher": True,
         }],
         respawn=True,
     )
 
-    # base_link -> lidar_link comes from the robot description above, published by the driver's own
-    # robot_state_publisher. A second static copy of the same transform would be a duplicate frame.
-
     return LaunchDescription([
         DeclareLaunchArgument("mode", default_value="realtime",
                               description="Webots startup mode"),
-        webots, robot,
+        robot_state_publisher, webots, robot,
     ])
