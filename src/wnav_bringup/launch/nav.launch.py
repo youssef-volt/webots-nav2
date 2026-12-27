@@ -17,7 +17,6 @@ from launch.substitutions import LaunchConfiguration
 
 def generate_launch_description():
     share = get_package_share_directory("wnav_bringup")
-    nav2_share = get_package_share_directory("nav2_bringup")
     mode = LaunchConfiguration("mode")
 
     sim = IncludeLaunchDescription(
@@ -25,15 +24,10 @@ def generate_launch_description():
         launch_arguments={"mode": mode}.items(),
     )
 
+    # The same half `nav2.launch.py` starts on its own, so the two-command path and the one-command
+    # path cannot drift into different parameter files.
     navigation = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(os.path.join(nav2_share, "launch", "bringup_launch.py")),
-        launch_arguments={
-            "map": os.path.join(share, "maps", "arena.yaml"),
-            "params_file": os.path.join(share, "config", "nav2_params.yaml"),
-            "use_sim_time": "true",
-            "slam": "False",
-            "autostart": "True",
-        }.items(),
+        PythonLaunchDescriptionSource(os.path.join(share, "launch", "nav2.launch.py")),
     )
 
     return LaunchDescription([

@@ -20,12 +20,17 @@ source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 export WEBOTS_HOME=/usr/local/webots LIBGL_ALWAYS_SOFTWARE=1
 
-ros2 launch wnav_bringup nav.launch.py > /tmp/nav.log 2>&1 &
+# The robot first, the navigation stack after. Starting both in one second starves Webots while it
+# loads the world on a two-core runner, and the driver's controller gives up before the robot is
+# listed - twelve restarts and no simulation.
+ros2 launch wnav_bringup sim.launch.py > /tmp/nav.log 2>&1 &
 launch_pid=$!
+nav2_pid=""
 
 stop() {
   echo "== last 40 lines of /tmp/nav.log"
   tail -40 /tmp/nav.log
+  [ -n "$nav2_pid" ] && kill -INT "$nav2_pid" 2>/dev/null
   kill -INT "$launch_pid" 2>/dev/null || true
   sleep 3
   exit "$1"
@@ -62,6 +67,10 @@ if [ "$restarts" -gt 2 ]; then
   grep -inE "error|died|failure|exception|segmentation|abort|retrying" /tmp/nav.log | head -20
   stop 13
 fi
+
+echo "starting the navigation stack"
+ros2 launch wnav_bringup nav2.launch.py >> /tmp/nav.log 2>&1 &
+nav2_pid=$!
 
 all_active() {
   for n in bt_navigator controller_server planner_server amcl map_server; do
