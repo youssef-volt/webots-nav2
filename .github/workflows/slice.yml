@@ -69,11 +69,13 @@ jobs:
             # Only the launch is signalled, and by pid. Every pattern-based kill tried here also
             # matched this script's own command line and killed the step after the check had
             # already passed, and a process-group kill took the shell with it.
-            # Nothing is killed here. Every shutdown attempt in this step has cost a run: a
-            # pattern-based kill matched the script's own command line, and signalling the launch
-            # took the shell down with it after the check had already passed. The container is
-            # torn down at the end of the job, and the navigation step stops a leftover Webots
-            # itself before it starts its own.
+            # The controller is `driver` and the simulator is `webots-bin`; both are matched by
+            # exact process name, which cannot match this script. A driver that survives this step
+            # still holds the robot over the IPC socket and the next step's simulator cannot attach
+            # to it - that is what the navigation step spent four runs on.
+            for name in driver webots-bin webots; do
+              pgrep -x "$name" | xargs -r kill -TERM 2>/dev/null || true
+            done
             exit $rc
           '
           rc=$?

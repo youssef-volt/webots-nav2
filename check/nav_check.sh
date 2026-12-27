@@ -42,20 +42,21 @@ stop() {
 # A Webots left over from an earlier step holds the IPC port, and this run's simulator then cannot
 # start: its controller crash-loops against the old socket while the old instance keeps publishing
 # /odom, so the check sees odometry from a simulation it did not start.
-# The process to look for is webots-bin: `webots` is a shell wrapper that execs it, so pgrep -x
-# webots matches nothing and a leftover simulator survives, holds the IPC port, and the next Webots
-# cannot start. That is what made the navigation step see a controller that never attached while
-# /odom kept arriving from the step before.
-stop_webots() {
-  for name in webots-bin webots; do
+# Three processes make up a running simulation and all three have to go before the next one starts:
+# `webots` is a shell wrapper that execs `webots-bin`, and the controller is `driver` (it runs
+# /opt/ros/jazzy/lib/webots_ros2_driver/driver). A surviving `driver` still holds the robot over the
+# IPC socket, so a new simulator starts, cannot attach, and its controller restarts in a loop while
+# /odom keeps arriving from the step before. All three are matched by exact process name: a -f
+# pattern matches the script that runs it.
+stop_sim() {
+  for name in driver webots-bin webots; do
     pgrep -x "$name" | xargs -r kill -TERM 2>/dev/null || true
   done
-}
-if pgrep -x webots-bin > /dev/null || pgrep -x webots > /dev/null; then
-  echo "a Webots from an earlier step is still running; stopping it"
-  stop_webots
   sleep 3
-  pgrep -x webots-bin > /dev/null && echo "WARNING: webots-bin survived SIGTERM"
+}
+if pgrep -x driver > /dev/null || pgrep -x webots-bin > /dev/null || pgrep -x webots > /dev/null; then
+  echo "a simulation from an earlier step is still running; stopping it"
+  stop_sim
 fi
 
 # $1 label, $2 budget in seconds, $3 command that succeeds when the thing is true
