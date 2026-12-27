@@ -1,5 +1,6 @@
 #include "wnav_driver/WnavDriver.hpp"
 
+#include <geometry_msgs/msg/transform_stamped.hpp>
 #include <pluginlib/class_list_macros.hpp>
 #include <webots/device.h>
 #include <webots/robot.h>
@@ -30,6 +31,7 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
   mDrive.wheel_radius = number("wheel_radius", mDrive.wheel_radius);
   mDrive.track = number("track", mDrive.track);
   mDrive.max_wheel_speed = number("max_wheel_speed", mDrive.max_wheel_speed);
+  mLidarZ = number("lidar_z", mLidarZ);
 
   // The devices are named in the world file. A missing one is a build-time mistake in the model,
   // not something to paper over at run time, so it is reported loudly.
@@ -79,6 +81,18 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
   mScanPub = mNode->create_publisher<sensor_msgs::msg::LaserScan>("/scan", rclcpp::QoS(1));
   mClockPub = mNode->create_publisher<rosgraph_msgs::msg::Clock>("/clock", rclcpp::ClockQoS());
   mTfBroadcaster = std::make_unique<tf2_ros::TransformBroadcaster>(*mNode);
+  mStaticTf = std::make_unique<tf2_ros::StaticTransformBroadcaster>(*mNode);
+  {
+    geometry_msgs::msg::TransformStamped fixed;
+    fixed.header.stamp = toRosTime(wb_robot_get_time());
+    fixed.header.frame_id = mBaseFrame;
+    fixed.child_frame_id = "lidar_link";
+    fixed.transform.translation.z = mLidarZ;
+    fixed.transform.rotation.w = 1.0;
+    mStaticTf->sendTransform(fixed);
+    RCLCPP_INFO(mNode->get_logger(), "static %s -> lidar_link at z %.3f m",
+                mBaseFrame.c_str(), mLidarZ);
+  }
 
   mLastStepTime = wb_robot_get_time();
   // WB_MODE_SIMULATION, WB_MODE_PAUSE, WB_MODE_REAL_TIME, WB_MODE_RUN, WB_MODE_FAST: a paused

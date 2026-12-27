@@ -14,6 +14,7 @@
 #include <nav_msgs/msg/odometry.hpp>
 #include <rosgraph_msgs/msg/clock.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
+#include <tf2_ros/static_transform_broadcaster.h>
 #include <tf2_ros/transform_broadcaster.h>
 
 #include <memory>
@@ -77,6 +78,10 @@ private:
   //: driver publishes it, and every node that runs with use_sim_time follows this topic.
   rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr mClockPub;
   std::unique_ptr<tf2_ros::TransformBroadcaster> mTfBroadcaster;
+  //: base_link -> lidar_link, the one transform the robot's geometry fixes. The driver publishes it
+  //: itself so the frame chain has one owner and does not depend on a second node being up.
+  std::unique_ptr<tf2_ros::StaticTransformBroadcaster> mStaticTf;
+  double mLidarZ = 0.075;
 };
 }  // namespace wnav_driver
 

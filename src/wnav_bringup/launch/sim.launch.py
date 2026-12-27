@@ -1,5 +1,11 @@
 """The arena, the robot and the drive, with no navigation.
 
+The driver publishes the whole frame chain it owns: odom -> base_link from the wheel angles, and
+base_link -> lidar_link as a static transform from the lidar's mount. There is no
+robot_state_publisher here, because there is no joint to state - the robot is two wheels and a
+fixed lidar - and a second node publishing the same frames is one more thing that has to be up
+before Nav2 can see a scan.
+
     ros2 launch wnav_bringup sim.launch.py                 # realtime, no window
     ros2 launch wnav_bringup sim.launch.py mode:=fast      # as fast as the machine allows
 
@@ -12,7 +18,6 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
 from webots_ros2_driver.webots_launcher import WebotsLauncher
 from webots_ros2_driver.webots_controller import WebotsController
 
@@ -31,20 +36,6 @@ def generate_launch_description():
         mode=mode,
     )
 
-    # The driver pushes the real robot description into this node (set_robot_state_publisher below),
-    # so it starts with a placeholder. Without a robot_state_publisher there is no base_link ->
-    # lidar_link transform, the scan arrives in a frame nothing can transform from, and Nav2 sees a
-    # lidar that reports nothing - which looks like a broken lidar and is a missing node.
-    robot_state_publisher = Node(
-        package="robot_state_publisher",
-        executable="robot_state_publisher",
-        output="screen",
-        parameters=[{
-            "robot_description": '<robot name=""><link name=""/></robot>',
-            "use_sim_time": True,
-        }],
-    )
-
     robot = WebotsController(
         robot_name="wnav",
         parameters=[{
@@ -52,7 +43,6 @@ def generate_launch_description():
             # The driver reads time from Webots directly and stamps with it; it must not also try
             # to follow the /clock it publishes.
             "use_sim_time": False,
-            "set_robot_state_publisher": True,
         }],
         respawn=True,
     )
@@ -60,5 +50,5 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("mode", default_value="realtime",
                               description="Webots startup mode"),
-        robot_state_publisher, webots, robot,
+        webots, robot,
     ])
