@@ -36,8 +36,12 @@ int main(int argc, char ** argv)
   // or whether the arena let it drive in a straight line. A path that equals the straight line in
   // an arena with a pillar between start and goal would mean the pillar is not in the map.
   double plan_length = -1.0;
+  // Volatile, which is what the planner publishes. A transient-local subscription against a
+  // volatile publisher is an incompatible pair: the subscription is created, discovers the
+  // publisher, is told it will receive nothing, and the plan length comes back as -1 in a run that
+  // otherwise succeeded.
   auto plan_sub = node->create_subscription<nav_msgs::msg::Path>(
-    "plan", rclcpp::QoS(1).transient_local(),
+    "plan", rclcpp::QoS(1),
     [&plan_length](const nav_msgs::msg::Path::SharedPtr msg) {
       double len = 0.0;
       for (size_t i = 1; i < msg->poses.size(); ++i) {
