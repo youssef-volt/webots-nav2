@@ -14,8 +14,11 @@
 # (Nav2's TwistPublisher emits the unstamped form in this distribution, and the driver subscribes to
 # that), and the collision monitor runs with no polygons: with the reference FootprintApproach zone
 # it published 0.000 m/s for a whole run, because the robot starts one metre from a wall in a 6 m
-# arena and an approach zone stops a 0.18 m/s robot that has barely begun. It stays in the chain as
-# a passthrough so the command topics remain the ones nav2_bringup defines.
+# arena and an approach zone stops a 0.18 m/s robot that has barely begun. The zone is disabled
+# rather than removed. It stays in the chain as
+# a passthrough so the command topics remain the ones nav2_bringup defines. Its polygon is still
+# listed and merely disabled: an empty `polygons: []` has no type for ROS 2 to infer, and the node
+# throws at configure, which takes the whole component container down with it.
 amcl:
   ros__parameters:
     alpha1: 0.2
@@ -398,7 +401,8 @@ collision_monitor:
     source_timeout: 1.0
     base_shift_correction: true
     stop_pub_timeout: 2.0
-    polygons: []
+    polygons:
+    - FootprintApproach
     FootprintApproach:
       type: polygon
       action_type: approach
