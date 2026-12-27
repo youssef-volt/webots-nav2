@@ -15,17 +15,25 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: install webots for jazzy
+      - name: install the webots simulator itself, then the ros packages
+        timeout-minutes: 15
         run: |
           apt-get update -qq
-          echo "== which webots packages exist"
-          apt-cache search webots | grep -i -E 'turtle|tiago|ros2 ' | head -12
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl gnupg
+          # The ros-jazzy-webots-ros2 packages are the interface only; the simulator is Cyberbotics'
+          # own deb and comes from their apt repository. That is the part the first probe found
+          # missing: the packages installed cleanly and there was no `webots` binary on PATH.
+          curl -fsSL https://cyberbotics.com/Cyberbotics.asc | gpg --dearmor -o /usr/share/keyrings/cyberbotics.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cyberbotics.gpg] http://cyberbotics.com/debian/ binary-amd64/" > /etc/apt/sources.list.d/cyberbotics.list
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends webots
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             ros-jazzy-webots-ros2 ros-jazzy-webots-ros2-turtlebot python3-pip
           echo "== where is the binary"
           (which webots; webots --version) 2>&1 | head -5 || echo "no webots binary on PATH"
-          echo "== what the package installed"
-          ls /opt/ros/jazzy/share | grep -i webots | head -10
+          echo "== WEBOTS_HOME"; ls -d /usr/share/webots 2>/dev/null || true
+          echo "== what the ros packages installed"
+          ls /opt/ros/jazzy/share | grep -i webots | head -12
       - name: the turtlebot launch and its arguments
         timeout-minutes: 8
         continue-on-error: true
@@ -38,7 +46,7 @@ jobs:
         continue-on-error: true
         run: |
           source /opt/ros/jazzy/setup.bash
-          export WEBOTS_HOME=${WEBOTS_HOME:-/usr/local/webots}
+          export WEBOTS_HOME=/usr/share/webots
           export LIBGL_ALWAYS_SOFTWARE=1
           (timeout 200 ros2 launch webots_ros2_turtlebot robot_launch.py mode:=fast headless:=true > /tmp/w.log 2>&1 &) || true
           sleep 90
