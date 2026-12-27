@@ -33,8 +33,7 @@ stop() {
   [ -n "$nav2_pid" ] && kill -INT "$nav2_pid" 2>/dev/null
   kill -INT "$launch_pid" 2>/dev/null || true
   sleep 2
-  pkill -x webots 2>/dev/null || true
-  pkill -f 'scripts/webots-controller' 2>/dev/null || true
+  pgrep -x webots | xargs -r kill -TERM 2>/dev/null || true
   sleep 2
   exit "$1"
 }
@@ -44,8 +43,7 @@ stop() {
 # /odom, so the check sees odometry from a simulation it did not start.
 if pgrep -x webots > /dev/null; then
   echo "a Webots from an earlier step is still running; stopping it"
-  pkill -x webots 2>/dev/null || true
-  pkill -f 'scripts/webots-controller' 2>/dev/null || true
+  pgrep -x webots | xargs -r kill -TERM 2>/dev/null || true
   sleep 3
 fi
 
