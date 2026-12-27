@@ -52,8 +52,17 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
   // A Webots motor is in position control until its position is set to INFINITY. In position
   // control the target stays at zero, so wb_motor_set_velocity() is accepted, stored, and has no
   // effect at all: the wheels hold still and the odometry reports a robot that never moved.
-  if (mLeftMotor) wb_motor_set_position(mLeftMotor, INFINITY);
-  if (mRightMotor) wb_motor_set_position(mRightMotor, INFINITY);
+  // The velocity has to be set to zero in the same breath: a motor told to reach an infinite
+  // position with a non-zero target velocity drives at that velocity for as long as it runs, and
+  // the robot creeps away from the moment the driver starts, before anyone has commanded anything.
+  if (mLeftMotor) {
+    wb_motor_set_position(mLeftMotor, INFINITY);
+    wb_motor_set_velocity(mLeftMotor, 0.0);
+  }
+  if (mRightMotor) {
+    wb_motor_set_position(mRightMotor, INFINITY);
+    wb_motor_set_velocity(mRightMotor, 0.0);
+  }
 
   if (!mLeftMotor || !mRightMotor || !mLeftSensor || !mRightSensor) {
     RCLCPP_ERROR(mNode->get_logger(),

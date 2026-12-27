@@ -93,10 +93,30 @@ wait_for "the five lifecycle nodes to be active" 180 "all_active" || {
 # tf2_echo has to be told to use the simulation's clock. Without it the tool looks up the transform
 # at wall-clock time (about 1.8e9 s) in a cache that holds simulation time (a few seconds), fails,
 # and reports no transform while the transform is there.
-wait_for "a map -> base_link transform" 120 \
-  "timeout 8 ros2 run tf2_ros tf2_echo map base_link --ros-args -p use_sim_time:=true 2>/dev/null | grep -q Translation" || stop 12
+pose_of() {
+  timeout 8 ros2 topic echo "$1" --once 2>/dev/null | grep -A3 'position:' | tr '\n' ' ' | tr -s ' '
+}
 
-echo "amcl's pose: $(timeout 8 ros2 topic echo /amcl_pose --once 2>/dev/null | head -12 | tr '\n' ' ')"
+echo "waiting for a map -> base_link transform (up to 120s)"
+i=0
+while [ "$i" -lt 120 ]; do
+  if timeout 8 ros2 run tf2_ros tf2_echo map base_link --ros-args -p use_sim_time:=true 2>/dev/null | grep -q Translation; then
+    echo "map -> base_link after ${i}s"
+    break
+  fi
+  sleep 5
+  i=$((i + 5))
+  if [ $((i % 30)) -eq 0 ]; then
+    echo "  at ${i}s: odom $(pose_of /odom)"
+    echo "  at ${i}s: amcl $(pose_of /amcl_pose)"
+  fi
+done
+if [ "$i" -ge 120 ]; then
+  echo "FAIL: no map -> base_link transform in 120 s"
+  echo "  odom $(pose_of /odom)"
+  echo "  amcl $(pose_of /amcl_pose)"
+  stop 12
+fi
 
 ros2 run wnav_goal goal_client --ros-args -p use_sim_time:=true \
   -p goal_x:="$goal_x" -p goal_y:="$goal_y" -p tolerance_m:=0.35 -p timeout_s:=240.0

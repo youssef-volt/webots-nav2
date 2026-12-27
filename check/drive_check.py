@@ -117,6 +117,18 @@ def main():
         return fail("/scan has a range outside its own declared limits [%g, %g]: %g..%g"
                     % (scan.range_min, scan.range_max, min(finite), max(finite)))
 
+    # The robot must be still before anything is commanded. A motor told to reach an infinite
+    # position with a non-zero velocity target drives at that velocity from the moment the driver
+    # starts, and a check that only measures the commanded motion cannot see it: the robot would
+    # have passed this test while creeping forward the whole time.
+    rest_start = len(probe.odom)
+    probe.spin_for(1.5)
+    rest = [(m.pose.pose.position.x, m.pose.pose.position.y) for m in probe.odom[rest_start:]]
+    rest_path = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(rest, rest[1:]))
+    if rest_path > 0.01:
+        return fail("the robot moved %.4f m in 1.5 s with no command: something is driving it"
+                    % rest_path)
+
     first = probe.odom[-1]
     if first.header.frame_id != "odom" or first.child_frame_id != "base_link":
         return fail("/odom header is '%s' -> '%s', expected 'odom' -> 'base_link'"
@@ -167,10 +179,10 @@ def main():
 
     start_msg = probe.odom[min(first_odom_at_command, len(probe.odom) - 1)]
     sim_seconds = stamp_of(probe.odom[-1]) - stamp_of(start_msg)
-    print("RESULT odom_messages=%d scan_ranges=%d scan_finite=%d scan_min=%.3f scan_max=%.3f "
+    print("RESULT rest_path_m=%.4f odom_messages=%d scan_ranges=%d scan_finite=%d scan_min=%.3f scan_max=%.3f "
           "path_m=%.4f x_m=%.4f yaw_rad=%.4f commanded=%.3f m/s for %.2f s of simulation time "
           "(%.1f s of wall clock) in %d odometry messages"
-          % (len(probe.odom), len(ranges), len(finite), min(finite), max(finite),
+          % (rest_path, len(probe.odom), len(ranges), len(finite), min(finite), max(finite),
              path, dx, yaw, args.speed, sim_seconds, time.monotonic() - start, len(probe.odom)))
     print("PASS")
     node.destroy_node()
