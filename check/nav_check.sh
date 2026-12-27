@@ -33,6 +33,8 @@ nav2_pid=""
 stop() {
   echo "== last 40 lines of /tmp/nav.log"
   tail -40 /tmp/nav.log
+  echo "== what the driver said"
+  grep -E '\[wnav\]:' /tmp/nav.log | tail -12
   # Nothing is killed here. Signalling the launch has taken this shell down with it, and losing the
   # exit code to a shutdown is worse than leaving a process for the container to reap.
   exit "$1"
