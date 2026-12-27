@@ -9,10 +9,9 @@
 # status: 0 only when the action came back SUCCEEDED and the robot stopped within the tolerance.
 # Everything the run said is left in /tmp/nav.log.
 #
-# The waits are the point. The first version of this script asked whether the navigate_to_pose
-# action existed and sent the goal two seconds after launch: the action server exists while the
-# node is still inactive, so the goal was rejected and the run failed for a reason that had nothing
-# to do with navigation.
+# Every wait has a budget and says what it is waiting for while it waits. The whole script is
+# bounded at about twelve minutes: the first version had waits that added up to sixteen, so a stuck
+# wait was killed by the step's own timeout and printed nothing at all.
 set -o pipefail
 goal_x="${1:-0.0}"
 goal_y="${2:-2.2}"
@@ -25,59 +24,54 @@ ros2 launch wnav_bringup nav.launch.py > /tmp/nav.log 2>&1 &
 launch_pid=$!
 
 stop() {
+  echo "== last 40 lines of /tmp/nav.log"
+  tail -40 /tmp/nav.log
   kill -INT "$launch_pid" 2>/dev/null || true
   sleep 3
   exit "$1"
 }
 
-# 1. The simulation is running and the driver is publishing. Webots under software rendering takes
-#    between ten seconds and a few minutes to get here.
-echo "waiting for /odom"
-for i in $(seq 1 300); do
-  if timeout 5 ros2 topic echo /odom --once > /dev/null 2>&1; then
-    echo "odom after ${i}s"
-    break
-  fi
-  sleep 1
-  if [ "$i" = 300 ]; then echo "FAIL: no /odom in 300 s"; stop 10; fi
-done
+# $1 label, $2 budget in seconds, $3 command that succeeds when the thing is true
+wait_for() {
+  local label="$1" budget="$2" probe="$3" i=0
+  echo "waiting for $label (up to ${budget}s)"
+  while [ "$i" -lt "$budget" ]; do
+    if eval "$probe" > /dev/null 2>&1; then
+      echo "$label after ${i}s"
+      return 0
+    fi
+    sleep 5
+    i=$((i + 5))
+    if [ $((i % 30)) -eq 0 ]; then
+      echo "  still waiting for $label at ${i}s: $(tail -1 /tmp/nav.log)"
+    fi
+  done
+  echo "FAIL: $label did not happen within ${budget}s"
+  return 1
+}
 
-# 2. The lifecycle nodes are active. An inactive node still owns its action server, which is why
-#    asking for the action is not the same question as asking whether the stack is up.
-echo "waiting for the navigation stack"
-for i in $(seq 1 150); do
-  active=0
+wait_for "/odom to be published" 240 "timeout 5 ros2 topic echo /odom --once" || stop 10
+
+all_active() {
   for n in bt_navigator controller_server planner_server amcl map_server; do
     state=$(timeout 5 ros2 lifecycle get "/$n" 2>/dev/null | head -1)
     case "$state" in
-      active*) active=$((active + 1)) ;;
+      active*) ;;
+      *) return 1 ;;
     esac
   done
-  if [ "$active" = 5 ]; then
-    echo "all five lifecycle nodes active after $((i * 2))s"
-    break
-  fi
-  sleep 2
-  if [ "$i" = 150 ]; then
-    echo "FAIL: only $active of 5 lifecycle nodes became active in 300 s"
-    for n in bt_navigator controller_server planner_server amcl map_server; do
-      echo "  $n: $(timeout 5 ros2 lifecycle get "/$n" 2>&1 | head -1)"
-    done
-    stop 11
-  fi
-done
+  return 0
+}
 
-# 3. The frame chain. amcl publishes map -> odom only once it has a scan, a pose and the odometry
-#    transform, so this is the question that decides whether a goal can be planned at all.
-echo "waiting for map -> base_link"
-for i in $(seq 1 120); do
-  if timeout 5 ros2 run tf2_ros tf2_echo map base_link 2>/dev/null | grep -q Translation; then
-    echo "map -> base_link after ${i}s"
-    break
-  fi
-  sleep 1
-  if [ "$i" = 120 ]; then echo "FAIL: no map -> base_link transform in 120 s"; stop 12; fi
-done
+wait_for "the five lifecycle nodes to be active" 180 "all_active" || {
+  for n in bt_navigator controller_server planner_server amcl map_server; do
+    echo "  $n: $(timeout 5 ros2 lifecycle get "/$n" 2>&1 | head -1)"
+  done
+  stop 11
+}
+
+wait_for "a map -> base_link transform" 90 \
+  "timeout 5 ros2 run tf2_ros tf2_echo map base_link 2>/dev/null | grep -q Translation" || stop 12
 
 ros2 run wnav_goal goal_client --ros-args -p use_sim_time:=true \
   -p goal_x:="$goal_x" -p goal_y:="$goal_y" -p tolerance_m:=0.35 -p timeout_s:=240.0

@@ -79,12 +79,14 @@ jobs:
           echo "== log tail"; tail -25 /tmp/sim.log
           exit $rc
       - name: the robot drives to a goal
-        timeout-minutes: 15
+        timeout-minutes: 18
         run: |
           cd src/ros2_ws
           set +e
-          xvfb-run -a -s "-screen 0 1280x800x24" bash -x src/check/nav_check.sh > /tmp/nav_step.log 2>&1
-          rc=$?
+          # Streamed, not captured: a step that hits its own timeout prints nothing that was
+          # redirected to a file, which is how one of these runs failed with no output at all.
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -x src/check/nav_check.sh 2>&1 | tee /tmp/nav_step.log
+          rc=${PIPESTATUS[0]}
           echo "rc=$rc"
           ls -l /tmp/nav.log /tmp/nav_step.log 2>&1
           echo "== the check script's own trace"; tail -40 /tmp/nav_step.log
