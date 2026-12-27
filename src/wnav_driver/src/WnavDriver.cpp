@@ -47,6 +47,12 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
   mRightSensor = wb_robot_get_device("right_position_sensor");
   mLidar = wb_robot_get_device("lidar");
 
+  // A Webots motor is in position control until its position is set to INFINITY. In position
+  // control the target stays at zero, so wb_motor_set_velocity() is accepted, stored, and has no
+  // effect at all: the wheels hold still and the odometry reports a robot that never moved.
+  if (mLeftMotor) wb_motor_set_position(mLeftMotor, INFINITY);
+  if (mRightMotor) wb_motor_set_position(mRightMotor, INFINITY);
+
   if (!mLeftMotor || !mRightMotor || !mLeftSensor || !mRightSensor) {
     RCLCPP_ERROR(mNode->get_logger(),
                  "the world must name left_motor, right_motor, left_position_sensor and "

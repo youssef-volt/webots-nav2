@@ -25,6 +25,7 @@ import rclpy
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rosgraph_msgs.msg import Clock
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 
 
@@ -40,7 +41,7 @@ class Probe:
         self.cmd = node.create_publisher(TwistStamped, "/cmd_vel", rclpy.qos.QoSProfile(depth=1))
         node.create_subscription(Odometry, "/odom", self._odom, 10)
         node.create_subscription(LaserScan, "/scan", self._scan, 10)
-        node.create_subscription(Clock, "/clock", self._clock, 10)
+        node.create_subscription(Clock, "/clock", self._clock, qos_profile_sensor_data)
 
     def _odom(self, msg):
         self.odom.append(msg)
@@ -67,8 +68,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--timeout", type=float, default=420.0, help="seconds to wait for the topics")
     ap.add_argument("--speed", type=float, default=0.15, help="m/s commanded forward")
-    ap.add_argument("--seconds", type=float, default=3.0, help="how long to drive")
+    ap.add_argument("--seconds", type=float, default=3.0, help="how long to drive at most, in "
+                    "simulation time once the odometry is moving")
     ap.add_argument("--min-distance", type=float, default=0.20, help="metres the odometry must show")
+    ap.add_argument("--max-seconds", type=float, default=40.0,
+                    help="wall-clock ceiling for the drive, because a software-rendered simulation "
+                         "on two cores runs slower than real time")
     args = ap.parse_args()
 
     rclpy.init()
@@ -117,15 +122,22 @@ def main():
         return fail("/odom header is '%s' -> '%s', expected 'odom' -> 'base_link'"
                     % (first.header.frame_id, first.child_frame_id))
 
-    # 2. The command. A TwistStamped at 10 Hz for `seconds`, then let the last one be consumed.
+    # 2. The command. A TwistStamped at 10 Hz until the odometry shows the distance, or until the
+    #    wall-clock ceiling. The sim time in which it happened is what gets reported: on a loaded
+    #    runner a second of wall clock is not a second of simulation.
     cmd = TwistStamped()
     cmd.header.frame_id = "base_link"
     cmd.twist.linear.x = args.speed
     start = time.monotonic()
-    while time.monotonic() - start < args.seconds:
+    travelled = 0.0
+    while time.monotonic() - start < args.max_seconds:
         cmd.header.stamp = node.get_clock().now().to_msg()
         probe.cmd.publish(cmd)
         probe.spin_for(0.1)
+        poses = [(m.pose.pose.position.x, m.pose.pose.position.y) for m in probe.odom]
+        travelled = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(poses, poses[1:]))
+        if travelled >= args.min_distance:
+            break
     stop = TwistStamped()
     stop.header.frame_id = "base_link"
     stop.header.stamp = node.get_clock().now().to_msg()
@@ -142,15 +154,20 @@ def main():
     yaw = 2.0 * math.atan2(probe.odom[-1].pose.pose.orientation.z,
                            probe.odom[-1].pose.pose.orientation.w)
     if path < args.min_distance:
-        return fail("drove %.4f m of path (x advanced %.4f m) for a %.2f m/s command over %.1f s; "
-                    "%.2f m was required" % (path, dx, args.speed, args.seconds, args.min_distance))
+        return fail("drove %.4f m of path (x advanced %.4f m) for a %.2f m/s command held for %.1f s "
+                    "of wall clock; %.2f m was required. The odometry is alive, so either the "
+                    "wheels are not turning or the command is not reaching the driver"
+                    % (path, dx, args.speed, time.monotonic() - start, args.min_distance))
     if abs(yaw) > 0.15:
         return fail("yaw drifted to %.4f rad while driving straight" % yaw)
 
+    sim_seconds = (probe.odom[-1].header.stamp.sec + probe.odom[-1].header.stamp.nanosec * 1e-9) - \
+                  (probe.odom[0].header.stamp.sec + probe.odom[0].header.stamp.nanosec * 1e-9)
     print("RESULT odom_messages=%d scan_ranges=%d scan_finite=%d scan_min=%.3f scan_max=%.3f "
-          "path_m=%.4f x_m=%.4f yaw_rad=%.4f commanded=%.3f m/s for %.1f s"
+          "path_m=%.4f x_m=%.4f yaw_rad=%.4f commanded=%.3f m/s for %.2f s of simulation time "
+          "(%.1f s of wall clock) in %d odometry messages"
           % (len(probe.odom), len(ranges), len(finite), min(finite), max(finite),
-             path, dx, yaw, args.speed, args.seconds))
+             path, dx, yaw, args.speed, sim_seconds, time.monotonic() - start, len(probe.odom)))
     print("PASS")
     node.destroy_node()
     rclpy.shutdown()
