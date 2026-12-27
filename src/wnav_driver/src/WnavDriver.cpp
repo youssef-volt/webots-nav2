@@ -1,6 +1,7 @@
 #include "wnav_driver/WnavDriver.hpp"
 
 #include <pluginlib/class_list_macros.hpp>
+#include <webots/device.h>
 #include <webots/robot.h>
 
 #include <cmath>
