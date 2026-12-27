@@ -10,7 +10,7 @@
 #include <webots/lidar.h>
 
 #include <rclcpp/rclcpp.hpp>
-#include <geometry_msgs/msg/twist_stamped.hpp>
+#include <geometry_msgs/msg/twist.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <rosgraph_msgs/msg/clock.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
@@ -40,7 +40,7 @@ public:
   void step() override;
 
 private:
-  void onCmdVel(const geometry_msgs::msg::TwistStamped::SharedPtr msg);
+  void onCmdVel(const geometry_msgs::msg::Twist::SharedPtr msg);
   void publishOdometry(double dt);
   void publishScan();
 
@@ -72,7 +72,7 @@ private:
   std::string mOdomFrame = "odom";
   std::string mBaseFrame = "base_link";
 
-  rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr mCmdVelSub;
+  rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr mCmdVelSub;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr mOdomPub;
   rclcpp::Publisher<sensor_msgs::msg::LaserScan>::SharedPtr mScanPub;
   //: The simulation's clock. Webots is the only thing that knows how much time has passed, so the

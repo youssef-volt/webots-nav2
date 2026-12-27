@@ -83,7 +83,7 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
     RCLCPP_WARN(mNode->get_logger(), "no lidar in the world: /scan will stay silent");
   }
 
-  mCmdVelSub = mNode->create_subscription<geometry_msgs::msg::TwistStamped>(
+  mCmdVelSub = mNode->create_subscription<geometry_msgs::msg::Twist>(
     "/cmd_vel", rclcpp::QoS(1).reliable(),
     std::bind(&WnavDriver::onCmdVel, this, std::placeholders::_1));
   mOdomPub = mNode->create_publisher<nav_msgs::msg::Odometry>("/odom", rclcpp::QoS(10));
@@ -114,8 +114,13 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
               mDrive.wheel_radius * mDrive.max_wheel_speed);
 }
 
-void WnavDriver::onCmdVel(const geometry_msgs::msg::TwistStamped::SharedPtr msg)
+void WnavDriver::onCmdVel(const geometry_msgs::msg::Twist::SharedPtr msg)
 {
+  // geometry_msgs/Twist, not TwistStamped: that is what Nav2 publishes on /cmd_vel in this
+  // distribution, and a subscription of the other type on the same topic is a subscription that
+  // hears nothing at all while every node reports itself healthy. Measured, not assumed: /cmd_vel
+  // answered a Twist request with linear.x -0.0068 and never answered a TwistStamped one.
+  //
   // Differential kinematics: the two wheel speeds that give this body twist, clamped to what the
   // motors can do. The clamp is the point - a command the robot cannot follow is not silently
   // scaled into something that looks like it was followed.

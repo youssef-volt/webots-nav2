@@ -22,7 +22,7 @@ import sys
 import time
 
 import rclpy
-from geometry_msgs.msg import TwistStamped
+from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rosgraph_msgs.msg import Clock
 from rclpy.qos import qos_profile_sensor_data
@@ -38,7 +38,7 @@ class Probe:
         # and "no /odom" and "no simulation" look the same from the outside.
         self.clock_count = 0
         self.clock_last = None
-        self.cmd = node.create_publisher(TwistStamped, "/cmd_vel", rclpy.qos.QoSProfile(depth=1))
+        self.cmd = node.create_publisher(Twist, "/cmd_vel", rclpy.qos.QoSProfile(depth=1))
         node.create_subscription(Odometry, "/odom", self._odom, 10)
         node.create_subscription(LaserScan, "/scan", self._scan, 10)
         node.create_subscription(Clock, "/clock", self._clock, qos_profile_sensor_data)
@@ -134,26 +134,22 @@ def main():
         return fail("/odom header is '%s' -> '%s', expected 'odom' -> 'base_link'"
                     % (first.header.frame_id, first.child_frame_id))
 
-    # 2. The command. A TwistStamped at 10 Hz until the odometry shows the distance, or until the
+    # 2. The command. A geometry_msgs/Twist at 10 Hz until the odometry shows the distance, or until the
     #    wall-clock ceiling. The sim time in which it happened is what gets reported: on a loaded
     #    runner a second of wall clock is not a second of simulation.
-    cmd = TwistStamped()
-    cmd.header.frame_id = "base_link"
-    cmd.twist.linear.x = args.speed
+    cmd = Twist()
+    cmd.linear.x = args.speed
     start = time.monotonic()
     first_odom_at_command = len(probe.odom)
     travelled = 0.0
     while time.monotonic() - start < args.max_seconds:
-        cmd.header.stamp = node.get_clock().now().to_msg()
         probe.cmd.publish(cmd)
         probe.spin_for(0.1)
         poses = [(m.pose.pose.position.x, m.pose.pose.position.y) for m in probe.odom]
         travelled = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(poses, poses[1:]))
         if travelled >= args.min_distance:
             break
-    stop = TwistStamped()
-    stop.header.frame_id = "base_link"
-    stop.header.stamp = node.get_clock().now().to_msg()
+    stop = Twist()
     for _ in range(10):
         probe.cmd.publish(stop)
         probe.spin_for(0.05)
