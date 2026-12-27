@@ -119,6 +119,14 @@ void WnavDriver::onCmdVel(const geometry_msgs::msg::TwistStamped::SharedPtr msg)
   // Differential kinematics: the two wheel speeds that give this body twist, clamped to what the
   // motors can do. The clamp is the point - a command the robot cannot follow is not silently
   // scaled into something that looks like it was followed.
+  // The command a navigation stack sends and the command the wheels receive are two different
+  // facts. "Failed to make progress" from a controller looks identical whether the robot cannot
+  // move or the command never arrived, so every command is counted and the first few are printed.
+  ++mCmdCount;
+  if (mCmdCount <= 3 || mCmdCount % 200 == 0) {
+    RCLCPP_INFO(mNode->get_logger(), "cmd_vel %ld: v %.3f m/s, w %.3f rad/s",
+                mCmdCount, msg->twist.linear.x, msg->twist.angular.z);
+  }
   const auto wheels = mDrive.wheelSpeeds(msg->twist.linear.x, msg->twist.angular.z);
   mLeftCmd = wheels.left;
   mRightCmd = wheels.right;
@@ -216,8 +224,9 @@ void WnavDriver::step()
     RCLCPP_INFO(mNode->get_logger(), "first step, simulation time %.3f s", now);
   } else if (mStepCount % 300 == 0) {
     RCLCPP_INFO(mNode->get_logger(),
-                "step %ld at %.2f s, mode %d: odom %ld, scan %ld, skips %d",
-                mStepCount, now, wb_robot_get_mode(), mOdomCount, mScanCount, mSkipReasons);
+                "step %ld at %.2f s, mode %d: odom %ld, scan %ld, cmds %ld, skips %d",
+                mStepCount, now, wb_robot_get_mode(), mOdomCount, mScanCount, mCmdCount,
+                mSkipReasons);
   }
   const double dt = now - mLastStepTime;
   mLastStepTime = now;

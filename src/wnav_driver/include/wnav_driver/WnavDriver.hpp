@@ -64,6 +64,7 @@ private:
   // publish. A plugin whose init() runs and whose step() is never called looks exactly like a
   // plugin that publishes nothing, and the difference decides what to fix.
   long mStepCount = 0;
+  long mCmdCount = 0;
   long mOdomCount = 0;
   long mScanCount = 0;
   int mSkipReasons = 0;
