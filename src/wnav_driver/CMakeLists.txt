@@ -41,6 +41,14 @@ ament_target_dependencies(wnav_driver PUBLIC
 target_link_directories(wnav_driver PUBLIC "$ENV{WEBOTS_HOME}/lib/controller")
 target_link_libraries(wnav_driver PUBLIC Controller)
 
+# libController.so lives in the simulator, not in a system path, and the plugin is dlopen'd by the
+# driver's controller process, which does not inherit Webots' own library path. Without this rpath
+# the plugin fails to load with "libController.so: cannot open shared object file", which reads like
+# a pluginlib registration fault and is not one.
+set_target_properties(wnav_driver PROPERTIES
+  BUILD_RPATH "$ENV{WEBOTS_HOME}/lib/controller"
+  INSTALL_RPATH "$ENV{WEBOTS_HOME}/lib/controller")
+
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_plugin_loads test/test_plugin_loads.cpp)
