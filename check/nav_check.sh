@@ -37,8 +37,12 @@ stop() {
   tail -40 /tmp/nav.log
   echo "== what the driver said"
   grep -E '\[wnav\]:' /tmp/nav.log | tail -12
-  # Nothing is killed here. Signalling the launch has taken this shell down with it, and losing the
-  # exit code to a shutdown is worse than leaving a process for the container to reap.
+  # SIGTERM to the two launches by pid, not a pattern and not a process group. Without it the step
+  # does not end: run 52089150497 reached the goal in four minutes, printed status 4, and then sat
+  # until the step's eighteen-minute timeout because a process still held the pipe the step writes
+  # to. SIGTERM is not caught by ros2 launch the way SIGINT is, so it does not walk back up here.
+  kill -TERM "$nav2_pid" "$launch_pid" 2>/dev/null
+  sleep 2
   exit "$1"
 }
 
