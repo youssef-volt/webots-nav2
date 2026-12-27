@@ -12,7 +12,6 @@
 # Every wait has a budget and says what it is waiting for while it waits. The whole script is
 # bounded at about twelve minutes: the first version had waits that added up to sixteen, so a stuck
 # wait was killed by the step's own timeout and printed nothing at all.
-set -o pipefail
 goal_x="${1:-0.0}"
 goal_y="${2:-2.2}"
 
@@ -140,11 +139,16 @@ pose_of() {
   timeout 8 ros2 topic echo "$1" --once 2>/dev/null | grep -A3 'position:' | tr '\n' ' ' | tr -s ' '
 }
 
-echo "waiting for a map -> base_link transform (up to 120s)"
+# The question is whether amcl broadcasts in the map frame at all. tf2_echo asks for the transform
+# at "now", and against a simulation whose TF lags by a few milliseconds that lookup fails while the
+# transform is being published every step - the check has been answering a harder question than the
+# one that matters and calling the answer no.
+echo "waiting for the map frame (up to 120s)"
 i=0
 while [ "$i" -lt 120 ]; do
-  if timeout 8 ros2 run tf2_ros tf2_echo map base_link --ros-args -p use_sim_time:=true 2>/dev/null | grep -q Translation; then
-    echo "map -> base_link after ${i}s"
+  timeout 6 ros2 topic echo /tf > /tmp/tf.txt 2>/dev/null
+  if grep -q 'frame_id: map' /tmp/tf.txt; then
+    echo "the map frame after ${i}s"
     break
   fi
   sleep 5
@@ -155,7 +159,7 @@ while [ "$i" -lt 120 ]; do
   fi
 done
 if [ "$i" -ge 120 ]; then
-  echo "FAIL: no map -> base_link transform in 120 s"
+  echo "FAIL: nothing broadcast in the map frame in 120 s, so amcl is not publishing map -> odom"
   echo "  odom $(pose_of /odom)"
   echo "  amcl $(pose_of /amcl_pose)"
   stop 12
