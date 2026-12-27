@@ -30,7 +30,7 @@ def generate_launch_description():
     robot = WebotsController(
         robot_name="wnav",
         parameters=[{
-            "robot_description": os.path.join(share, "resource", "wnav_robot.xml"),
+            "robot_description": os.path.join(share, "resource", "wnav_robot.urdf"),
             "use_sim_time": True,
         }],
         respawn=True,
