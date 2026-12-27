@@ -68,6 +68,16 @@ jobs:
           rc=$?
           echo "== log tail"; tail -40 /tmp/sim.log
           exit $rc
+      - name: the robot drives to a goal
+        timeout-minutes: 15
+        run: |
+          cd src/ros2_ws
+          set +e
+          xvfb-run -a -s "-screen 0 1280x800x24" bash src/check/nav_check.sh
+          rc=$?
+          echo "== nav log: the goal"; grep -E "RESULT|plan_length|action status|goal |finished|started" /tmp/nav.log | tail -20
+          echo "== nav log: what failed, if anything"; grep -iE "error|fail|abort|timeout|no plugin|exception" /tmp/nav.log | tail -30
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:

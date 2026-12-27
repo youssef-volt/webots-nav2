@@ -8,6 +8,7 @@
 
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "nav2_msgs/action/navigate_to_pose.hpp"
+#include "nav_msgs/msg/path.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
 #include "tf2_ros/buffer.h"
@@ -31,6 +32,22 @@ int main(int argc, char ** argv)
   const double tolerance = node->get_parameter("tolerance_m").as_double();
   const double timeout_s = node->get_parameter("timeout_s").as_double();
 
+  // The plan the planner produced, so the report says whether the robot had to go round something
+  // or whether the arena let it drive in a straight line. A path that equals the straight line in
+  // an arena with a pillar between start and goal would mean the pillar is not in the map.
+  double plan_length = -1.0;
+  auto plan_sub = node->create_subscription<nav_msgs::msg::Path>(
+    "plan", rclcpp::QoS(1).transient_local(),
+    [&plan_length](const nav_msgs::msg::Path::SharedPtr msg) {
+      double len = 0.0;
+      for (size_t i = 1; i < msg->poses.size(); ++i) {
+        const auto & a = msg->poses[i - 1].pose.position;
+        const auto & b = msg->poses[i].pose.position;
+        len += std::hypot(b.x - a.x, b.y - a.y);
+      }
+      plan_length = len;
+    });
+
   auto buffer = std::make_shared<tf2_ros::Buffer>(node->get_clock());
   auto listener = std::make_shared<tf2_ros::TransformListener>(*buffer);
 
@@ -38,6 +55,21 @@ int main(int argc, char ** argv)
   if (!client->wait_for_action_server(std::chrono::seconds(60))) {
     RCLCPP_ERROR(node->get_logger(), "no navigate_to_pose action server after 60 s");
     return 2;
+  }
+
+  // Where the robot actually is, from the same transform the result is measured with, so the
+  // straight-line number below is measured and not assumed.
+  double start_x = 0.0, start_y = 0.0;
+  for (int i = 0; i < 100; ++i) {
+    try {
+      const auto tf = buffer->lookupTransform("map", "base_link", tf2::TimePointZero);
+      start_x = tf.transform.translation.x;
+      start_y = tf.transform.translation.y;
+      break;
+    } catch (const tf2::TransformException &) {
+      rclcpp::spin_some(node);
+      rclcpp::sleep_for(std::chrono::milliseconds(100));
+    }
   }
 
   NavigateToPose::Goal goal;
@@ -69,7 +101,7 @@ int main(int argc, char ** argv)
     return 5;
   }
   const int status = static_cast<int>(result.get().code);
-  RCLCPP_INFO(node->get_logger(), "action status %d", status);
+  RCLCPP_INFO(node->get_logger(), "action status %d (4 is SUCCEEDED)", status);
 
   geometry_msgs::msg::TransformStamped tf;
   try {
@@ -81,9 +113,20 @@ int main(int argc, char ** argv)
   const double dx = tf.transform.translation.x - goal_x;
   const double dy = tf.transform.translation.y - goal_y;
   const double err = std::hypot(dx, dy);
-  RCLCPP_INFO(node->get_logger(), "finished at %.3f %.3f, %.3f m from the goal",
-              tf.transform.translation.x, tf.transform.translation.y, err);
+  const double straight = std::hypot(goal_x - start_x, goal_y - start_y);
+  RCLCPP_INFO(node->get_logger(), "started at %.3f %.3f, finished at %.3f %.3f, %.3f m from the goal",
+              start_x, start_y, tf.transform.translation.x, tf.transform.translation.y, err);
+  RCLCPP_INFO(node->get_logger(), "plan_length %.3f m, straight_line %.3f m",
+              plan_length, straight);
+  RCLCPP_INFO(node->get_logger(),
+              "RESULT status=%d final_x=%.3f final_y=%.3f error_m=%.3f tolerance_m=%.3f "
+              "plan_length_m=%.3f straight_line_m=%.3f",
+              status, tf.transform.translation.x, tf.transform.translation.y, err, tolerance,
+              plan_length, straight);
 
   rclcpp::shutdown();
+  if (status != 4) {
+    return 8;
+  }
   return err <= tolerance ? 0 : 7;
 }
