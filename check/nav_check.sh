@@ -38,10 +38,20 @@ stop() {
 # A Webots left over from an earlier step holds the IPC port, and this run's simulator then cannot
 # start: its controller crash-loops against the old socket while the old instance keeps publishing
 # /odom, so the check sees odometry from a simulation it did not start.
-if pgrep -x webots > /dev/null; then
+# The process to look for is webots-bin: `webots` is a shell wrapper that execs it, so pgrep -x
+# webots matches nothing and a leftover simulator survives, holds the IPC port, and the next Webots
+# cannot start. That is what made the navigation step see a controller that never attached while
+# /odom kept arriving from the step before.
+stop_webots() {
+  for name in webots-bin webots; do
+    pgrep -x "$name" | xargs -r kill -TERM 2>/dev/null || true
+  done
+}
+if pgrep -x webots-bin > /dev/null || pgrep -x webots > /dev/null; then
   echo "a Webots from an earlier step is still running; stopping it"
-  pgrep -x webots | xargs -r kill -TERM 2>/dev/null || true
+  stop_webots
   sleep 3
+  pgrep -x webots-bin > /dev/null && echo "WARNING: webots-bin survived SIGTERM"
 fi
 
 # $1 label, $2 budget in seconds, $3 command that succeeds when the thing is true
