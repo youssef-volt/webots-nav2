@@ -108,7 +108,12 @@ jobs:
           PY
           timeout 500 xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
             source /opt/ros/jazzy/setup.bash
-            ros2 launch webots_ros2_turtlebot robot_launch.py nav:=true > /tmp/N.log 2>&1 &
+            # the turtlebot package's own params name the planner the old way
+            # ("nav2_navfn_planner/NavfnPlanner"), which Jazzy's plugin loader rejects, so the
+            # navigation lifecycle manager aborts bringup. nav2_bringup ships modern names.
+            ros2 launch webots_ros2_turtlebot robot_launch.py nav:=true \
+              nav2_params:="$(ros2 pkg prefix nav2_bringup)/share/nav2_bringup/params/nav2_params.yaml" \
+              > /tmp/N.log 2>&1 &
             sleep 100
             echo "== scan rate"; (timeout 10 ros2 topic hz /scan 2>&1 | head -2) || true
             echo "== tf"; (timeout 10 ros2 run tf2_ros tf2_echo map base_link 2>&1 | head -12) || true
