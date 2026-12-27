@@ -41,6 +41,12 @@ ament_target_dependencies(wnav_driver PUBLIC
 target_link_directories(wnav_driver PUBLIC "$ENV{WEBOTS_HOME}/lib/controller")
 target_link_libraries(wnav_driver PUBLIC Controller)
 
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_plugin_loads test/test_plugin_loads.cpp)
+  target_link_libraries(test_plugin_loads wnav_driver)
+endif()
+
 install(TARGETS wnav_driver
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib

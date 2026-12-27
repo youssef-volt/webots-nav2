@@ -38,6 +38,18 @@ jobs:
           export WEBOTS_HOME=/usr/local/webots
           cd src/ros2_ws
           colcon build --event-handlers console_direct+ --cmake-args -DCMAKE_BUILD_TYPE=Release
+      - name: the plugin really registers, and what the install actually contains
+        timeout-minutes: 8
+        continue-on-error: true
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd src/ros2_ws
+          source install/setup.bash
+          echo "== the library"; ls -l install/wnav_driver/lib/
+          echo "== the plugin description the ament index carries"
+          find install/wnav_driver/share -name '*plugin*' -o -name 'wnav_driver.xml' | head -10
+          echo "== what pluginlib says"
+          ./build/wnav_driver/test_plugin_loads 2>&1 | tail -20
       - name: the world runs, the scan arrives, and cmd_vel moves the robot
         timeout-minutes: 12
         continue-on-error: true
