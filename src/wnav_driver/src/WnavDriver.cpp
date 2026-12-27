@@ -130,9 +130,9 @@ void WnavDriver::onCmdVel(const geometry_msgs::msg::Twist::SharedPtr msg)
   ++mCmdCount;
   if (mCmdCount <= 3 || mCmdCount % 200 == 0) {
     RCLCPP_INFO(mNode->get_logger(), "cmd_vel %ld: v %.3f m/s, w %.3f rad/s",
-                mCmdCount, msg->twist.linear.x, msg->twist.angular.z);
+                mCmdCount, msg->linear.x, msg->angular.z);
   }
-  const auto wheels = mDrive.wheelSpeeds(msg->twist.linear.x, msg->twist.angular.z);
+  const auto wheels = mDrive.wheelSpeeds(msg->linear.x, msg->angular.z);
   mLeftCmd = wheels.left;
   mRightCmd = wheels.right;
   if (mLeftMotor) wb_motor_set_velocity(mLeftMotor, mLeftCmd);
