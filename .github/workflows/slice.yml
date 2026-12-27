@@ -69,19 +69,11 @@ jobs:
             # Only the launch is signalled, and by pid. Every pattern-based kill tried here also
             # matched this script's own command line and killed the step after the check had
             # already passed, and a process-group kill took the shell with it.
-            kill -INT "$launch_pid" 2>/dev/null || true
-            sleep 2
-            # pkill -x matches the process name exactly, so this cannot match the shell running the
-            # script the way a -f pattern did. A Webots left running holds the IPC port and the next
-            # step's simulator cannot start: its controller then crash-loops against a socket that
-            # belongs to the old instance, while the old one keeps publishing /odom.
-            # By exact process name only. Every pattern-based kill tried here matched this script's
-            # own command line - the last one was pkill -f 'scripts/webots-controller', which is a
-            # string in this very script - and killed the step after the check had passed. The
-            # controller needs no killing: when Webots goes, its wb_robot_step returns -1.
-            pgrep -x webots | xargs -r kill -TERM 2>/dev/null || true
-            sleep 2
-            pgrep -x webots > /dev/null && echo "WARNING: a Webots process is still running"
+            # Nothing is killed here. Every shutdown attempt in this step has cost a run: a
+            # pattern-based kill matched the script's own command line, and signalling the launch
+            # took the shell down with it after the check had already passed. The container is
+            # torn down at the end of the job, and the navigation step stops a leftover Webots
+            # itself before it starts its own.
             exit $rc
           '
           rc=$?

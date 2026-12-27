@@ -30,11 +30,8 @@ nav2_pid=""
 stop() {
   echo "== last 40 lines of /tmp/nav.log"
   tail -40 /tmp/nav.log
-  [ -n "$nav2_pid" ] && kill -INT "$nav2_pid" 2>/dev/null
-  kill -INT "$launch_pid" 2>/dev/null || true
-  sleep 2
-  pgrep -x webots | xargs -r kill -TERM 2>/dev/null || true
-  sleep 2
+  # Nothing is killed here. Signalling the launch has taken this shell down with it, and losing the
+  # exit code to a shutdown is worse than leaving a process for the container to reap.
   exit "$1"
 }
 
