@@ -25,6 +25,6 @@ TEST(WnavDriverPlugin, theClassTheUrdfNamesIsRegistered)
   }();
 
   std::shared_ptr<webots_ros2_driver::PluginInterface> instance;
-  ASSERT_NO_THROW(instance = loader.createInstance("wnav_driver::WnavDriver"));
+  ASSERT_NO_THROW(instance = loader.createClassInstance("wnav_driver::WnavDriver"));
   EXPECT_NE(instance, nullptr);
 }
