@@ -30,6 +30,14 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
 
   // The devices are named in the world file. A missing one is a build-time mistake in the model,
   // not something to paper over at run time, so it is reported loudly.
+  // What the simulator actually calls its devices, printed before anything is looked up by name.
+  // A motor that the world names and the controller cannot find is otherwise a silent zero.
+  const int device_count = wb_robot_get_number_of_devices();
+  for (int i = 0; i < device_count; ++i) {
+    const WbDeviceTag tag = wb_robot_get_device_by_index(i);
+    RCLCPP_INFO(mNode->get_logger(), "device %d: '%s'", i, wb_device_get_name(tag));
+  }
+
   mLeftMotor = wb_robot_get_device("left_motor");
   mRightMotor = wb_robot_get_device("right_motor");
   mLeftSensor = wb_robot_get_device("left_position_sensor");
