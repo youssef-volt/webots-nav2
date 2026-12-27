@@ -41,14 +41,14 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
                  "the world must name left_motor, right_motor, left_position_sensor and "
                  "right_position_sensor");
   }
-  if (mLeftSensor) {
-    wb_position_sensor_enable(mLeftSensor, wb_robot_get_basic_time_step());
-    mLeftLast = wb_position_sensor_get_value(mLeftSensor);
-  }
-  if (mRightSensor) {
-    wb_position_sensor_enable(mRightSensor, wb_robot_get_basic_time_step());
-    mRightLast = wb_position_sensor_get_value(mRightSensor);
-  }
+  // The first reading after enabling a sensor is NaN in Webots, and a NaN written into the last
+  // angle poisons every integration after it. The last angles start at zero and the first sample is
+  // taken on the first step, when the sensor has a value.
+  if (mLeftSensor) wb_position_sensor_enable(mLeftSensor, wb_robot_get_basic_time_step());
+  if (mRightSensor) wb_position_sensor_enable(mRightSensor, wb_robot_get_basic_time_step());
+  mLeftLast = 0.0;
+  mRightLast = 0.0;
+  mHaveLast = false;
   if (mLidar) {
     wb_lidar_enable(mLidar, 64);
   } else {
@@ -85,6 +85,13 @@ void WnavDriver::publishOdometry(double dt)
   if (!mLeftSensor || !mRightSensor) return;
   const double left = wb_position_sensor_get_value(mLeftSensor);
   const double right = wb_position_sensor_get_value(mRightSensor);
+  if (!std::isfinite(left) || !std::isfinite(right)) return;   // not enabled yet
+  if (!mHaveLast) {
+    mLeftLast = left;
+    mRightLast = right;
+    mHaveLast = true;
+    return;
+  }
   const double dl = (left - mLeftLast) * mWheelRadius;
   const double dr = (right - mRightLast) * mWheelRadius;
   mLeftLast = left;
@@ -131,6 +138,8 @@ void WnavDriver::publishScan()
   const int width = wb_lidar_get_horizontal_resolution(mLidar);
   const float * ranges = wb_lidar_get_range_image(mLidar);
   if (!ranges || width <= 0) return;
+  const double t = wb_robot_get_time();
+  if (t <= 0.0) return;
 
   sensor_msgs::msg::LaserScan scan;
   scan.header.stamp = mNode->get_clock()->now();
@@ -141,7 +150,11 @@ void WnavDriver::publishScan()
   scan.range_min = static_cast<float>(wb_lidar_get_min_range(mLidar));
   scan.range_max = static_cast<float>(wb_lidar_get_max_range(mLidar));
   scan.ranges.resize(width);
-  for (int i = 0; i < width; ++i) scan.ranges[i] = ranges[i];
+  for (int i = 0; i < width; ++i) {
+    const float r = ranges[i];
+    // Webots returns inf for a beam that hit nothing; a LaserScan says that with range_max.
+    scan.ranges[i] = std::isfinite(r) ? r : scan.range_max;
+  }
   mScanPub->publish(scan);
 }
 

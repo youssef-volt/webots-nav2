@@ -50,6 +50,7 @@ private:
   double mMaxWheelSpeed = 6.28;
 
   double mLeftLast = 0.0, mRightLast = 0.0;
+  bool mHaveLast = false;
   double mX = 0.0, mY = 0.0, mYaw = 0.0;
   double mLeftCmd = 0.0, mRightCmd = 0.0;
   double mLastStepTime = 0.0;

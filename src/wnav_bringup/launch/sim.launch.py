@@ -24,7 +24,7 @@ def generate_launch_description():
     webots = WebotsLauncher(
         world=os.path.join(share, "worlds", "arena.wbt"),
         mode=mode,
-        ros2_supervisor=False,
+        ros2_supervisor=True,
     )
 
     robot = WebotsController(
