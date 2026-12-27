@@ -64,6 +64,10 @@ void WnavDriver::init(webots_ros2_driver::WebotsNode * node,
   mTfBroadcaster = std::make_unique<tf2_ros::TransformBroadcaster>(*mNode);
 
   mLastStepTime = wb_robot_get_time();
+  // WB_MODE_SIMULATION, WB_MODE_PAUSE, WB_MODE_REAL_TIME, WB_MODE_RUN, WB_MODE_FAST: a paused
+  // simulation blocks wb_robot_step() forever, and then no plugin is ever stepped.
+  RCLCPP_INFO(mNode->get_logger(), "robot mode %d, basic time step %.1f ms",
+              wb_robot_get_mode(), wb_robot_get_basic_time_step());
   RCLCPP_INFO(mNode->get_logger(),
               "drive up: wheel_radius %.4f m, track %.4f m, wheel speed ceiling %.3f rad/s "
               "(%.4f m/s)", mDrive.wheel_radius, mDrive.track, mDrive.max_wheel_speed,
@@ -84,10 +88,18 @@ void WnavDriver::onCmdVel(const geometry_msgs::msg::TwistStamped::SharedPtr msg)
 
 void WnavDriver::publishOdometry(double dt)
 {
-  if (!mLeftSensor || !mRightSensor) return;
+  if (!mLeftSensor || !mRightSensor) {
+    if (mSkipReasons++ < 3) RCLCPP_ERROR(mNode->get_logger(), "odom: no position sensors");
+    return;
+  }
   const double left = wb_position_sensor_get_value(mLeftSensor);
   const double right = wb_position_sensor_get_value(mRightSensor);
-  if (!std::isfinite(left) || !std::isfinite(right)) return;   // not enabled yet
+  if (!std::isfinite(left) || !std::isfinite(right)) {   // not enabled yet
+    if (mSkipReasons++ < 3) {
+      RCLCPP_WARN(mNode->get_logger(), "odom: sensor not ready, left %f right %f", left, right);
+    }
+    return;
+  }
   if (!mHaveLast) {
     mLeftLast = left;
     mRightLast = right;
@@ -125,6 +137,7 @@ void WnavDriver::publishOdometry(double dt)
   tf.transform.rotation.z = std::sin(mPose.yaw / 2.0);
   tf.transform.rotation.w = std::cos(mPose.yaw / 2.0);
   mTfBroadcaster->sendTransform(tf);
+  ++mOdomCount;
   (void)dt;
 }
 
@@ -152,11 +165,20 @@ void WnavDriver::publishScan()
     scan.ranges[i] = std::isfinite(r) ? r : scan.range_max;
   }
   mScanPub->publish(scan);
+  ++mScanCount;
 }
 
 void WnavDriver::step()
 {
+  ++mStepCount;
   const double now = wb_robot_get_time();
+  if (mStepCount == 1) {
+    RCLCPP_INFO(mNode->get_logger(), "first step, simulation time %.3f s", now);
+  } else if (mStepCount % 300 == 0) {
+    RCLCPP_INFO(mNode->get_logger(),
+                "step %ld at %.2f s, mode %d: odom %ld, scan %ld, skips %d",
+                mStepCount, now, wb_robot_get_mode(), mOdomCount, mScanCount, mSkipReasons);
+  }
   const double dt = now - mLastStepTime;
   mLastStepTime = now;
   publishOdometry(dt);

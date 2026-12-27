@@ -69,7 +69,9 @@ jobs:
             exit $rc
           '
           rc=$?
-          echo "== log tail"; tail -40 /tmp/sim.log
+          echo "== what the driver was doing"
+          grep -E "first step|step [0-9]+ at|odom:|robot mode|drive up|device [0-9]" /tmp/sim.log | tail -30
+          echo "== log tail"; tail -25 /tmp/sim.log
           exit $rc
       - name: the robot drives to a goal
         timeout-minutes: 15

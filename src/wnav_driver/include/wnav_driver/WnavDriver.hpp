@@ -58,6 +58,14 @@ private:
   double mLastStepTime = 0.0;
   double mLastScanTime = 0.0;
 
+  // Diagnostics: how many steps the driver has been given, and how many messages it managed to
+  // publish. A plugin whose init() runs and whose step() is never called looks exactly like a
+  // plugin that publishes nothing, and the difference decides what to fix.
+  long mStepCount = 0;
+  long mOdomCount = 0;
+  long mScanCount = 0;
+  int mSkipReasons = 0;
+
   std::string mOdomFrame = "odom";
   std::string mBaseFrame = "base_link";
 

@@ -24,6 +24,7 @@ import time
 import rclpy
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
+from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import LaserScan
 
 
@@ -32,15 +33,24 @@ class Probe:
         self.node = node
         self.odom = []
         self.scan = None
+        # /clock is the simulator saying it is stepping. Without it nothing downstream can move,
+        # and "no /odom" and "no simulation" look the same from the outside.
+        self.clock_count = 0
+        self.clock_last = None
         self.cmd = node.create_publisher(TwistStamped, "/cmd_vel", rclpy.qos.QoSProfile(depth=1))
         node.create_subscription(Odometry, "/odom", self._odom, 10)
         node.create_subscription(LaserScan, "/scan", self._scan, 10)
+        node.create_subscription(Clock, "/clock", self._clock, 10)
 
     def _odom(self, msg):
         self.odom.append(msg)
 
     def _scan(self, msg):
         self.scan = msg
+
+    def _clock(self, msg):
+        self.clock_count += 1
+        self.clock_last = msg.clock.sec + msg.clock.nanosec * 1e-9
 
     def spin_for(self, seconds):
         end = time.monotonic() + seconds
@@ -76,12 +86,17 @@ def main():
         waited = args.timeout - (deadline - time.monotonic())
         if waited - last_report >= 30.0:
             last_report = waited
-            print("waiting %.0f s: odom messages %d, scan %s"
-                  % (waited, len(probe.odom), "yes" if probe.scan is not None else "no"),
-                  flush=True)
+            print("waiting %.0f s: odom messages %d, scan %s, /clock %d (sim time %s)"
+                  % (waited, len(probe.odom), "yes" if probe.scan is not None else "no",
+                     probe.clock_count, probe.clock_last), flush=True)
     if not probe.odom:
-        return fail("/odom published nothing within %.0f s: the driver never ran or never "
-                    "published odometry" % args.timeout)
+        if probe.clock_count == 0:
+            return fail("/odom published nothing within %.0f s, and /clock published nothing "
+                        "either: the simulation is not stepping, so no plugin is being stepped"
+                        % args.timeout)
+        return fail("/odom published nothing within %.0f s while /clock advanced %d times to %s: "
+                    "the simulation is running and the driver is not publishing"
+                    % (args.timeout, probe.clock_count, probe.clock_last))
     if probe.scan is None:
         return fail("/scan published nothing within %.0f s" % args.timeout)
 
