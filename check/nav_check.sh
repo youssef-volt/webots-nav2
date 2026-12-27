@@ -52,6 +52,17 @@ wait_for() {
 
 wait_for "/odom to be published" 240 "timeout 5 ros2 topic echo /odom --once" || stop 10
 
+# A controller that keeps dying and being respawned means the simulator is gone: the extern
+# controller cannot attach to a world that is not there, retries for fifty seconds and exits 1.
+# Saying that plainly beats waiting three minutes for lifecycle nodes that will never activate.
+restarts=$(grep -c 'webots_controller_wnav.*process started' /tmp/nav.log)
+echo "the Webots controller has started $restarts time(s)"
+if [ "$restarts" -gt 2 ]; then
+  echo "FAIL: the Webots controller is restarting, so the simulation is not staying up"
+  grep -inE "error|died|failure|exception|segmentation|abort|retrying" /tmp/nav.log | head -20
+  stop 13
+fi
+
 all_active() {
   for n in bt_navigator controller_server planner_server amcl map_server; do
     state=$(timeout 5 ros2 lifecycle get "/$n" 2>/dev/null | head -1)
