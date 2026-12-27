@@ -176,6 +176,18 @@ echo "== /cmd_vel publishers"
 timeout 10 ros2 topic info /cmd_vel -v 2>&1 | grep -E "Type:|Publisher count|Subscription count|Node name|Reliability|Durability" | head -24
 
 ros2 run wnav_goal goal_client --ros-args -p use_sim_time:=true \
-  -p goal_x:="$goal_x" -p goal_y:="$goal_y" -p tolerance_m:=0.35 -p timeout_s:=240.0
+  -p goal_x:="$goal_x" -p goal_y:="$goal_y" -p tolerance_m:=0.35 -p timeout_s:=240.0 &
+goal_pid=$!
+
+# Which link in the command chain carries anything while the goal is being driven. Nav2's chain is
+# controller_server -> /cmd_vel_nav -> velocity_smoother -> /cmd_vel_smoothed -> collision_monitor ->
+# /cmd_vel, and a rate of zero at one of them says where it stops. The driver reported zero
+# commands while the controller reported no progress, and no log line said which link was silent.
+for t in /cmd_vel_nav /cmd_vel_smoothed /cmd_vel; do
+  echo "== the rate on $t"
+  timeout 12 ros2 topic hz "$t" 2>&1 | grep -E "average rate|no new messages" | head -2
+done
+
+wait "$goal_pid"
 rc=$?
 stop "$rc"
