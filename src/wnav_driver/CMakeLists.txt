@@ -26,13 +26,13 @@ target_include_directories(wnav_driver PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
   ${WEBOTS_INCLUDE})
-target_link_libraries(wnav_driver PUBLIC
-  webots_ros2_driver::webots_ros2_driver
-  rclcpp::rclcpp
-  tf2_ros::tf2_ros
-  ${geometry_msgs_TARGETS}
-  ${nav_msgs_TARGETS}
-  ${sensor_msgs_TARGETS})
+target_link_libraries(wnav_driver PUBLIC webots_ros2_driver::webots_ros2_driver)
+ament_target_dependencies(wnav_driver
+  rclcpp
+  geometry_msgs
+  nav_msgs
+  sensor_msgs
+  tf2_ros)
 target_include_directories(wnav_driver PUBLIC ${WEBOTS_INCLUDE}/webots)
 target_link_directories(wnav_driver PUBLIC "$ENV{WEBOTS_HOME}/lib/controller")
 target_link_libraries(wnav_driver PUBLIC Controller)
