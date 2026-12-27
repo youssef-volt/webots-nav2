@@ -31,6 +31,8 @@ launch_pid=$!
 nav2_pid=""
 
 stop() {
+  echo "== the navigation launch said"
+  tail -30 /tmp/nav2.log 2>/dev/null
   echo "== last 40 lines of /tmp/nav.log"
   tail -40 /tmp/nav.log
   echo "== what the driver said"
@@ -113,7 +115,9 @@ if [ "$restarts" -gt 2 ]; then
 fi
 
 echo "starting the navigation stack"
-ros2 launch wnav_bringup nav2.launch.py >> /tmp/nav.log 2>&1 &
+# Its own file, because the simulator's log is long and a launch that dies at startup would be at
+# the top of a file nobody prints. This is printed whenever the check gives up.
+ros2 launch wnav_bringup nav2.launch.py > /tmp/nav2.log 2>&1 &
 nav2_pid=$!
 
 all_active() {
