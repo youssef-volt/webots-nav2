@@ -6,7 +6,9 @@
 # Brings up the arena, the drive and Nav2, sends one NavigateToPose goal and exits with the goal
 # client's status: 0 only when the action came back SUCCEEDED and the robot stopped within the
 # tolerance of the goal. Everything the run said is left in /tmp/nav.log.
-set -u
+# No `set -u`: the ROS setup scripts read variables they do not set, and a shell that exits on an
+# unbound variable exits before it has printed anything to say why.
+set -o pipefail
 goal_x="${1:-0.0}"
 goal_y="${2:-2.2}"
 

@@ -83,10 +83,13 @@ jobs:
         run: |
           cd src/ros2_ws
           set +e
-          xvfb-run -a -s "-screen 0 1280x800x24" bash src/check/nav_check.sh
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -x src/check/nav_check.sh > /tmp/nav_step.log 2>&1
           rc=$?
+          echo "rc=$rc"
+          ls -l /tmp/nav.log /tmp/nav_step.log 2>&1
+          echo "== the check script's own trace"; tail -40 /tmp/nav_step.log
           echo "== nav log: the goal"; grep -E "RESULT|plan_length|action status|goal |finished|started" /tmp/nav.log | tail -20
-          echo "== nav log: what failed, if anything"; grep -iE "error|fail|abort|timeout|no plugin|exception" /tmp/nav.log | tail -30
+          echo "== nav log: what failed, if anything"; grep -iE "error|fail|abort|timeout|no plugin|exception|died" /tmp/nav.log | tail -30
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
