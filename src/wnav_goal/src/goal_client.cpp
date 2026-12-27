@@ -52,8 +52,8 @@ int main(int argc, char ** argv)
   auto listener = std::make_shared<tf2_ros::TransformListener>(*buffer);
 
   auto client = rclcpp_action::create_client<NavigateToPose>(node, "navigate_to_pose");
-  if (!client->wait_for_action_server(std::chrono::seconds(60))) {
-    RCLCPP_ERROR(node->get_logger(), "no navigate_to_pose action server after 60 s");
+  if (!client->wait_for_action_server(std::chrono::seconds(180))) {
+    RCLCPP_ERROR(node->get_logger(), "no navigate_to_pose action server after 180 s");
     return 2;
   }
 
