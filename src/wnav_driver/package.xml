@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>wnav_driver</name>
+  <version>0.1.0</version>
+  <description>Differential-drive controller for the arena robot: wheel velocities in, odometry and a laser scan out, as a C++ plugin inside webots_ros2_driver.</description>
+  <maintainer email="youssef-volt@users.noreply.github.com">Youssef Ahmed Abdellatif</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>webots_ros2_driver</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

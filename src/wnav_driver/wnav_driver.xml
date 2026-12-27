@@ -1,0 +1,7 @@
+<library path="wnav_driver">
+  <class name="wnav_driver::WnavDriver"
+         type="wnav_driver::WnavDriver"
+         base_class_type="webots_ros2_driver::PluginInterface">
+    <description>Differential drive: /cmd_vel to wheel velocities, wheel encoders to /odom and TF, lidar to /scan.</description>
+  </class>
+</library>

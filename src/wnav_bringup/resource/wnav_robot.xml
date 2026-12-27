@@ -1,0 +1,7 @@
+<robot name="wnav">
+  <plugin type="wnav_driver::WnavDriver">
+    <wheel_radius>0.033</wheel_radius>
+    <track>0.18</track>
+    <max_wheel_speed>6.28</max_wheel_speed>
+  </plugin>
+</robot>

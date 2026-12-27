@@ -1,0 +1,65 @@
+#ifndef WNAV_DRIVER_WNAVDRIVER_HPP
+#define WNAV_DRIVER_WNAVDRIVER_HPP
+
+#include <webots/Motor.hpp>
+#include <webots/PositionSensor.hpp>
+#include <webots/Lidar.hpp>
+#include <webots/robot.h>
+
+#include <rclcpp/rclcpp.hpp>
+#include <geometry_msgs/msg/twist_stamped.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <sensor_msgs/msg/laser_scan.hpp>
+#include <tf2_ros/transform_broadcaster.h>
+
+#include <memory>
+#include <string>
+#include <unordered_map>
+
+#include "webots_ros2_driver/PluginInterface.hpp"
+#include "webots_ros2_driver/WebotsNode.hpp"
+
+namespace wnav_driver
+{
+//: the drive this plugin implements: two driven wheels, a wheel radius and a track width, and
+//: differential kinematics between them. Every number it reports is derived from those three and
+//: from the wheel angles Webots actually integrates, so the odometry is the robot's own estimate
+//: and not the simulator's ground truth.
+class WnavDriver : public webots_ros2_driver::PluginInterface
+{
+public:
+  void init(webots_ros2_driver::WebotsNode * node,
+            std::unordered_map<std::string, std::string> & parameters) override;
+  void step() override;
+
+private:
+  void onCmdVel(const geometry_msgs::msg::TwistStamped::SharedPtr msg);
+  void publishOdometry(double dt);
+  void publishScan();
+
+  webots_ros2_driver::WebotsNode * mNode = nullptr;
+  WbDeviceTag mLeftMotor = 0, mRightMotor = 0;
+  WbDeviceTag mLeftSensor = 0, mRightSensor = 0;
+  WbDeviceTag mLidar = 0;
+
+  double mWheelRadius = 0.033;
+  double mTrack = 0.16;
+  double mMaxWheelSpeed = 6.28;
+
+  double mLeftLast = 0.0, mRightLast = 0.0;
+  double mX = 0.0, mY = 0.0, mYaw = 0.0;
+  double mLeftCmd = 0.0, mRightCmd = 0.0;
+  double mLastStepTime = 0.0;
+  double mLastScanTime = 0.0;
+
+  std::string mOdomFrame = "odom";
+  std::string mBaseFrame = "base_link";
+
+  rclcpp::Subscription<geometry_msgs::msg::TwistStamped>::SharedPtr mCmdVelSub;
+  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr mOdomPub;
+  rclcpp::Publisher<sensor_msgs::msg::LaserScan>::SharedPtr mScanPub;
+  std::unique_ptr<tf2_ros::TransformBroadcaster> mTfBroadcaster;
+};
+}  // namespace wnav_driver
+
+#endif

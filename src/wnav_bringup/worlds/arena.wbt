@@ -1,0 +1,184 @@
+#VRML_SIM R2025a utf8
+
+WorldInfo {
+  basicTimeStep 16
+}
+Viewpoint {
+  orientation -0.35 0.35 0.87 1.0
+  position 5.5 -5.5 5.0
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+Floor {
+  size 6 6
+  tileSize 1
+}
+DEF NORTH_WALL Solid {
+  translation 0 3.05 0.25
+  children [
+    Shape {
+      appearance PBRAppearance { baseColor 0.45 0.45 0.5 roughness 1 metalness 0 }
+      geometry Box { size 6.2 0.1 0.5 }
+    }
+  ]
+  name "north_wall"
+  boundingObject Box { size 6.2 0.1 0.5 }
+}
+DEF SOUTH_WALL Solid {
+  translation 0 -3.05 0.25
+  children [
+    Shape {
+      appearance PBRAppearance { baseColor 0.45 0.45 0.5 roughness 1 metalness 0 }
+      geometry Box { size 6.2 0.1 0.5 }
+    }
+  ]
+  name "south_wall"
+  boundingObject Box { size 6.2 0.1 0.5 }
+}
+DEF EAST_WALL Solid {
+  translation 3.05 0 0.25
+  children [
+    Shape {
+      appearance PBRAppearance { baseColor 0.45 0.45 0.5 roughness 1 metalness 0 }
+      geometry Box { size 0.1 6.2 0.5 }
+    }
+  ]
+  name "east_wall"
+  boundingObject Box { size 0.1 6.2 0.5 }
+}
+DEF WEST_WALL Solid {
+  translation -3.05 0 0.25
+  children [
+    Shape {
+      appearance PBRAppearance { baseColor 0.45 0.45 0.5 roughness 1 metalness 0 }
+      geometry Box { size 0.1 6.2 0.5 }
+    }
+  ]
+  name "west_wall"
+  boundingObject Box { size 0.1 6.2 0.5 }
+}
+DEF PILLAR_A Solid {
+  translation 0 1 0.3
+  children [
+    Shape {
+      appearance PBRAppearance { baseColor 0.7 0.35 0.3 roughness 1 metalness 0 }
+      geometry Cylinder { radius 0.3 height 0.6 }
+    }
+  ]
+  name "pillar_a"
+  boundingObject Cylinder { radius 0.3 height 0.6 }
+}
+DEF PILLAR_B Solid {
+  translation 1 -1 0.3
+  children [
+    Shape {
+      appearance PBRAppearance { baseColor 0.7 0.35 0.3 roughness 1 metalness 0 }
+      geometry Cylinder { radius 0.3 height 0.6 }
+    }
+  ]
+  name "pillar_b"
+  boundingObject Cylinder { radius 0.3 height 0.6 }
+}
+DEF WNAV Robot {
+  translation -2 -2 0.055
+  rotation 0 0 1 0
+  controller "<extern>"
+  supervisor FALSE
+  children [
+    Shape {
+      appearance PBRAppearance { baseColor 0.15 0.45 0.75 roughness 0.6 metalness 0.1 }
+      geometry Box { size 0.18 0.16 0.11 }
+    }
+    DEF LEFT_WHEEL HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 1 0
+        anchor 0 0.09 -0.04
+      }
+      device [
+        PositionSensor {
+          name "left_position_sensor"
+        }
+        Motor {
+          name "left_motor"
+          maxVelocity 6.28
+        }
+      ]
+      endPoint Solid {
+        translation 0 0.09 -0.04
+        children [
+          Shape {
+            appearance PBRAppearance { baseColor 0.1 0.1 0.1 roughness 0.9 metalness 0 }
+            geometry Cylinder { radius 0.033 height 0.02 }
+          }
+        ]
+        name "left_wheel"
+        boundingObject Cylinder { radius 0.033 height 0.02 }
+        physics Physics {
+          density -1
+          mass 0.05
+        }
+      }
+    }
+    DEF RIGHT_WHEEL HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 1 0
+        anchor 0 -0.09 -0.04
+      }
+      device [
+        PositionSensor {
+          name "right_position_sensor"
+        }
+        Motor {
+          name "right_motor"
+          maxVelocity 6.28
+        }
+      ]
+      endPoint Solid {
+        translation 0 -0.09 -0.04
+        children [
+          Shape {
+            appearance PBRAppearance { baseColor 0.1 0.1 0.1 roughness 0.9 metalness 0 }
+            geometry Cylinder { radius 0.033 height 0.02 }
+          }
+        ]
+        name "right_wheel"
+        boundingObject Cylinder { radius 0.033 height 0.02 }
+        physics Physics {
+          density -1
+          mass 0.05
+        }
+      }
+    }
+    DEF CASTER Solid {
+      translation 0.06 0 -0.045
+      children [
+        Shape {
+          appearance PBRAppearance { baseColor 0.6 0.6 0.6 roughness 0.8 metalness 0.2 }
+          geometry Sphere { radius 0.01 }
+        }
+      ]
+      name "caster"
+      boundingObject Sphere { radius 0.01 }
+      physics Physics {
+        density -1
+        mass 0.02
+      }
+    }
+    DEF LIDAR Lidar {
+      translation 0 0 0.075
+      name "lidar"
+      horizontalResolution 360
+      fieldOfView 6.28318
+      minRange 0.12
+      maxRange 3.5
+    }
+  ]
+  name "wnav"
+  boundingObject Box { size 0.18 0.16 0.11 }
+  physics Physics {
+    density -1
+    mass 1.2
+  }
+}
