@@ -160,14 +160,14 @@ and a missing plugin export, each of which had been a silent no-op in the world.
 ## What a green run measures
 
 The numbers below are from run 52091614934 at head 43a6090, the last commit to change anything the
-run exercises. Successive runs do not repeat them to the digit: across the six green runs so far the
-drive path was 0.2039 to 0.2183 m, and the distance from the goal where the robot came to rest was
-0.237 to 0.330 m.
+run exercises. Successive runs do not repeat them to the digit: across the seven green runs up to
+head 25e8d9c, the drive path was 0.204 to 0.218 m and the distance from the goal where the robot
+came to rest was 0.237 to 0.330 m.
 
 The stop distance moves because it is not a fixed number to begin with. Nav2's goal checker accepts
 the goal at `xy_goal_tolerance: 0.25` m, and the robot is still rolling when it does, so it comes to
 rest anywhere from just inside 0.25 m to a few centimetres past it. `check/nav_check.sh` accepts up
-to 0.35 m, and the worst run so far, 0.330 m, left 20 mm of that.
+to 0.35 m, and the worst of those runs, 0.330 m, left 20 mm of it.
 
 Drive, from `check/drive_check.py`:
 
