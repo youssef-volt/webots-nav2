@@ -100,7 +100,7 @@ DEF WNAV Robot {
         PositionSensor {
           name "left_position_sensor"
         }
-        Motor {
+        RotationalMotor {
           name "left_motor"
           maxVelocity 6.28
         }
@@ -130,7 +130,7 @@ DEF WNAV Robot {
         PositionSensor {
           name "right_position_sensor"
         }
-        Motor {
+        RotationalMotor {
           name "right_motor"
           maxVelocity 6.28
         }
