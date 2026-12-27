@@ -44,7 +44,12 @@ def generate_launch_description():
             # to follow the /clock it publishes.
             "use_sim_time": False,
         }],
-        respawn=True,
+        # No respawn. With respawn, a webots-controller that exits is replaced while the `driver`
+        # process it spawned stays attached to the robot: the replacement cannot take the robot,
+        # exits at once, is replaced again, and the launch spawns nineteen controllers in eight
+        # seconds while the first one keeps publishing /odom. A controller that dies should fail the
+        # run and say so, not be restarted into a collision.
+        respawn=False,
     )
 
     return LaunchDescription([

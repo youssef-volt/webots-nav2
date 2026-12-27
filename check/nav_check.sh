@@ -104,6 +104,7 @@ restarts=$(grep -c 'webots_controller_wnav.*process started' /tmp/nav.log)
 echo "the Webots controller has started $restarts time(s)"
 if [ "$restarts" -gt 2 ]; then
   echo "FAIL: the Webots controller is restarting, so the simulation is not staying up"
+  echo "driver processes: $(pgrep -x driver | wc -l), webots: $(pgrep -x webots-bin | wc -l)"
   echo "processes now:"
   ps -eo pid,comm,args | grep -iE 'webots' | grep -v grep | head -10 || true
   grep -inE "error|died|failure|exception|segmentation|abort|retrying" /tmp/nav.log | head -20
