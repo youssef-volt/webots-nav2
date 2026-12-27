@@ -43,6 +43,12 @@ int main(int argc, char ** argv)
   auto plan_sub = node->create_subscription<nav_msgs::msg::Path>(
     "plan", rclcpp::QoS(1),
     [&plan_length](const nav_msgs::msg::Path::SharedPtr msg) {
+      // The first plan after the goal is the whole route. The planner republishes as the robot
+      // advances, and the last one is the few decimetres left in front of it: a run that went
+      // 4.65 m reported 0.271 m because this kept the last plan instead of the first.
+      if (plan_length >= 0.0) {
+        return;
+      }
       double len = 0.0;
       for (size_t i = 1; i < msg->poses.size(); ++i) {
         const auto & a = msg->poses[i - 1].pose.position;
