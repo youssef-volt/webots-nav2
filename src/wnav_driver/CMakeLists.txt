@@ -35,8 +35,8 @@ ament_target_dependencies(wnav_driver PUBLIC
   geometry_msgs
   nav_msgs
   sensor_msgs
-  tf2_ros)
-target_link_libraries(wnav_driver PUBLIC webots_ros2_driver::webots_ros2_driver)
+  tf2_ros
+  webots_ros2_driver)
 target_link_directories(wnav_driver PUBLIC "$ENV{WEBOTS_HOME}/lib/controller")
 target_link_libraries(wnav_driver PUBLIC Controller)
 
