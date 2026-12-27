@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  read-the-shipped-launch-and-world:
+  nav2-in-webots:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     container:
       image: ros:jazzy-ros-base
       options: --user root
@@ -25,15 +25,36 @@ jobs:
           apt-get update -qq
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             webots ros-jazzy-webots-ros2 ros-jazzy-webots-ros2-turtlebot python3-pil python3-numpy \
-            ros-jazzy-navigation2 ros-jazzy-nav2-bringup \
+            ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-turtlebot3-navigation2 \
+            ros-jazzy-nav2-simple-commander \
             libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
             libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xfixes0 xvfb
-      - name: the launch file, the world, and where the proto lives
+      - name: the shipped nav2 argument, a map, and a goal
+        timeout-minutes: 14
+        continue-on-error: true
         run: |
           source /opt/ros/jazzy/setup.bash
+          export WEBOTS_HOME=/usr/local/webots LIBGL_ALWAYS_SOFTWARE=1
           T="$(ros2 pkg prefix webots_ros2_turtlebot)/share/webots_ros2_turtlebot"
-          echo "== launch/robot_launch.py"; cat "$T/launch/robot_launch.py"
-          echo "== worlds"; ls "$T/worlds"
-          echo "== the example world"; cat "$T/worlds/turtlebot3_burger_example.wbt"
-          echo "== the proto in webots home"; ls /usr/local/webots/projects/robots/robotis/turtlebot/protos 2>/dev/null | head
-          echo "== nav2 bringup launch"; ls "$(ros2 pkg prefix nav2_bringup)/share/nav2_bringup/launch" | head -20
+          echo "== the map it ships"; cat "$T/resource/turtlebot3_burger_example_map.yaml"
+          timeout 400 xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            source /opt/ros/jazzy/setup.bash
+            ros2 launch webots_ros2_turtlebot robot_launch.py nav:=true mode:=fast > /tmp/N.log 2>&1 &
+            sleep 110
+            echo "== topics"; ros2 topic list | head -30
+            echo "== amcl pose"; (timeout 10 ros2 topic echo /amcl_pose --once | head -14) || echo "no amcl pose"
+            echo "== scan hz"; (timeout 12 ros2 topic hz /scan 2>&1 | head -2) || true
+            echo "== lifecycle"; (timeout 15 ros2 lifecycle get /navigate_to_pose) || true
+            echo "== the goal"
+            (timeout 180 ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose "{pose: {header: {frame_id: map}, pose: {position: {x: 0.5, y: 0.0, z: 0.0}, orientation: {w: 1.0}}}}" --feedback 2>&1 | tail -12) || echo "GOAL FAILED"
+            echo "== where did it end up"
+            (timeout 10 ros2 topic echo /amcl_pose --once | head -14) || true
+            echo "== log tail"; tail -25 /tmp/N.log
+            pkill -f webots || true; pkill -f "ros2 launch" || true
+          ' || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nav2-log
+          path: /tmp/N.log
+          if-no-files-found: warn
